@@ -5,6 +5,7 @@ Small games in the browser, for phones and computers, that work without internet
 | Genre | Game | Rules |
 | --- | --- | --- |
 | Puzzles | Black Box | As in [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/doc/blackbox.html); a separate implementation |
+| Puzzles | Liar's Grid | Minesweeper, but exactly one number in every row is one too high or too low. Open every safe square and name every liar. Every grid can be solved without guessing |
 | Numbers | 2048 | Slide all the tiles; equal numbers join. Four by four, new tiles are 2 (nine in ten) or 4, reach 2048 and go on |
 | Arcade | Jelly Fleet | Steer, fire and pop the fleet before it lands. Three levels, endless waves, a queen every fifth |
 
