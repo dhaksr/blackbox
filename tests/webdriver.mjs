@@ -51,6 +51,15 @@ async function until(what, fn) {
   }
   throw new Error('Timed out: ' + what);
 }
+/** What the last page got from its taps, to tell a lost tap from a broken page. */
+const watchTaps = () => js(`window.taps = [];
+  ['touchstart', 'pointerdown', 'pointercancel', 'click'].forEach((t) => addEventListener(t, (e) => {
+    const p = e.touches ? e.touches[0] : e;
+    window.taps.push(t + ' ' + Math.round(p.clientX) + ',' + Math.round(p.clientY) + ' on ' + (e.target.id || e.target.tagName));
+  }, true))`);
+const tapReport = (css) => js(`const el = document.querySelector(arguments[0]), r = el.getBoundingClientRect(), v = window.visualViewport;
+  return JSON.stringify({ taps: window.taps, button: [r.left, r.top, r.width, r.height].map(Math.round), window: [innerWidth, innerHeight],
+    visual: [v.offsetLeft, v.offsetTop, v.width, v.height, v.scale], ready: document.readyState, visible: document.visibilityState, focus: document.hasFocus() })`, css);
 function step(name) { console.log('ok - ' + name); }
 
 try {
@@ -77,7 +86,19 @@ try {
 
   await go(URL_);
   assert.equal(await js('return document.getElementById("home").hidden'), false);
-  await click('#home-help');
+  await watchTaps();
+  // Taps sent while the simulator is still settling can vanish, so try a few times.
+  const helpOpen = () => js('return document.getElementById("dlg-help").open');
+  for (let tries = 1; !(await helpOpen()); tries++) {
+    await click('#home-help');
+    for (let i = 0; i < 20 && !(await helpOpen()); i++) await sleep(250);
+    if (await helpOpen()) break;
+    console.log(`Tap ${tries} did not open the tutorial: ${await tapReport('#home-help')}`);
+    if (tries === 4) {
+      await js('document.getElementById("home-help").click()');
+      throw new Error(`Taps are lost; opened by script instead: ${await helpOpen()}`);
+    }
+  }
   await click('#help-board [data-laser="1"]');
   await seen('#help-text', /came out opposite/);
   await click('#help-close');
