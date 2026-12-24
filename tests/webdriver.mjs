@@ -1,4 +1,4 @@
-// Plays the game in a real installed browser through its WebDriver, including
+// Plays the games in a real installed browser through its WebDriver, including
 // offline: the web server is shut down and the page must still open.
 //   node tests/webdriver.mjs safari       real Safari, on a Mac
 //   node tests/webdriver.mjs iphone       Safari in the iPhone Simulator, on a Mac
@@ -12,7 +12,8 @@ const DRIVERS = {
   safari: { cmd: 'safaridriver', args: ['-p', '4501'], caps: { browserName: 'safari' } },
   iphone: {
     cmd: 'safaridriver', args: ['-p', '4501'],
-    caps: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' }
+    caps: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone',
+      ...(process.env.SIMULATOR && { 'safari:deviceUDID': process.env.SIMULATOR }) }
   },
   webkitgtk: {
     cmd: 'WebKitWebDriver', args: ['--port=4501'],
@@ -55,7 +56,18 @@ try {
   for (let i = 0; ; i++) {
     try { await wd('GET', '/status'); break; } catch (e) { if (i > 90) throw e; await sleep(1000); }
   }
-  const created = await wd('POST', '/session', { capabilities: { alwaysMatch: drv.caps } }, 280000);
+  // On a busy machine Safari in the simulator can miss the driver's one-minute
+  // limit for its first start. Nothing has been tested yet, so ask again.
+  let created;
+  for (let tries = 1; !created; tries++) {
+    try {
+      created = await wd('POST', '/session', { capabilities: { alwaysMatch: drv.caps } }, 280000);
+    } catch (e) {
+      if (which !== 'iphone' || tries === 4) throw e;
+      console.log(`Safari did not start (${tries}): ${e.message}`);
+      await sleep(5000);
+    }
+  }
   session = created.sessionId;
   console.log(`${created.capabilities.browserName} ${created.capabilities.browserVersion}`);
 
@@ -75,7 +87,18 @@ try {
   assert.equal(await text('#board [data-laser="1"]'), 'H');
   step('laser fires');
 
-  await until('service worker', () => js('return !!navigator.serviceWorker.controller'));
+  // Installed first, then in charge of the next page that opens. Safari may leave
+  // a page that was still loading when the worker started without it.
+  let worker = 'not asked';
+  await until('service worker installed', async () => {
+    worker = await js(`navigator.serviceWorker.getRegistration().then((r) => {
+        window.workerState = !r ? 'not registered' : r.active ? r.active.state : r.waiting ? 'waiting' : r.installing ? 'installing' : 'failed';
+      }, (e) => { window.workerState = String(e); });
+      return window.workerState || 'no answer yet'`);
+    return worker === 'activated';
+  }).catch((e) => { throw new Error(`${e.message} (${worker})`); });
+  await go(URL_);
+  await until('service worker in charge', () => js('return !!navigator.serviceWorker.controller'));
   server.closeAllConnections();
   await new Promise((r) => server.close(r));
   await assert.rejects(fetch(URL_), 'the server must really be off');
@@ -97,6 +120,25 @@ try {
   assert.ok(over <= 0, 'hard board fits the width');
   assert.equal(await js('return document.querySelectorAll("#board .cell").length'), 100);
   step('hard board fits');
+
+  await go(HOME + '2048.html');
+  await js(`localStorage.setItem('2048.game', JSON.stringify({ v: 1, board: [2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    score: 0, state: 'playing', kept: false, prev: null }))`);
+  await go(HOME + '2048.html');
+  const [x, y] = await js(`const r = document.getElementById('board').getBoundingClientRect();
+    return [Math.round(r.left + r.width / 4), Math.round(r.top + r.height / 2)]`);
+  await wd('POST', `/session/${session}/actions`, { actions: [{
+    type: 'pointer', id: 'finger', parameters: { pointerType: which === 'iphone' ? 'touch' : 'mouse' },
+    actions: [
+      { type: 'pointerMove', duration: 0, x, y }, { type: 'pointerDown', button: 0 },
+      { type: 'pointerMove', duration: 200, x: x + 120, y: y + 10 }, { type: 'pointerUp', button: 0 }
+    ]
+  }] });
+  await until('2048 swipe', async () => (await text('#score')) === '4');
+  assert.equal(await js('return JSON.parse(localStorage.getItem("2048.game")).board[3]'), 4);
+  await go(HOME + '2048.html');
+  assert.equal(await text('#score'), '4');
+  step('2048 opens, swipes and keeps its game with the server off');
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

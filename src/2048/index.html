@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2048</title>
+<meta name="description" content="Slide the tiles. Equal numbers join. Reach 2048. Works offline.">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <a href="index.html" id="all-games"><span aria-hidden="true">‹ </span>All games</a>
+  <h1>2048</h1>
+  <button type="button" id="new">New game</button>
+</header>
+<main id="play">
+  <div id="board" role="img">
+    <div id="squares" aria-hidden="true"></div>
+    <div id="tiles" aria-hidden="true"></div>
+  </div>
+  <section id="panel" aria-label="Score and controls">
+    <div id="scores">
+      <p>Score <b id="score">0</b></p>
+      <p>Best <b id="best">0</b></p>
+      <button type="button" id="undo">Undo</button>
+    </div>
+    <p id="hint"><span class="touch">Swipe to slide all the tiles.</span><span class="keys">Press an arrow key to slide all the tiles.</span> Two equal numbers join into one. Try to make 2048.</p>
+    <div id="arrows" role="group" aria-label="Slide the tiles">
+      <button type="button" data-dir="left">Left</button>
+      <button type="button" data-dir="up">Up</button>
+      <button type="button" data-dir="down">Down</button>
+      <button type="button" data-dir="right">Right</button>
+    </div>
+  </section>
+  <div id="end" hidden>
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <div class="row">
+      <button type="button" id="end-back"></button>
+      <button type="button" id="end-new">New game</button>
+    </div>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+</main>
+<noscript>2048 needs JavaScript to run.</noscript>
+<script>/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
