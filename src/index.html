@@ -57,12 +57,15 @@
 </dialog>
 
 <dialog id="dlg-help" aria-labelledby="help-title">
-  <p id="help-step"></p>
-  <h2 id="help-title"></h2>
+  <div id="help-head">
+    <h2 id="help-title">How to play</h2>
+    <span id="help-step"></span>
+  </div>
+  <h3 id="help-topic"></h3>
   <p id="help-text" aria-live="polite"></p>
   <div id="help-board" class="board"></div>
   <div class="row">
-    <button type="button" data-close id="help-skip">Close</button>
+    <button type="button" data-close id="help-skip">Skip</button>
     <button type="button" id="help-next" class="primary">Next</button>
   </div>
 </dialog>

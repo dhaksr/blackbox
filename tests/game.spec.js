@@ -30,6 +30,8 @@ test('tutorial runs on first visit only', async ({ page }) => {
   await open(page, null, false);
   const help = page.locator('#dlg-help');
   await expect(help).toBeVisible();
+  await expect(help.getByRole('heading', { name: 'How to play' })).toBeVisible();
+  await expect(help).toBeFocused(); // no arrow but the glowing one may stand out
   for (const l of [1, 2, 1, 2]) {
     await help.locator(`[data-laser="${l}"]`).click();
     await expect(help.locator('polyline')).toHaveAttribute('points', /\d/);

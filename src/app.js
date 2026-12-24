@@ -365,8 +365,8 @@
     helpAt = i;
     var h = HELP[i], N = 5, done = false;
     var fired = h.fired || [];
-    $('help-step').textContent = 'Step ' + (i + 1) + ' of ' + HELP.length;
-    $('help-title').textContent = h.title;
+    $('help-step').textContent = (i + 1) + ' of ' + HELP.length;
+    $('help-topic').textContent = h.title;
     $('help-text').textContent = h.text;
     $('help-next').textContent = i === HELP.length - 1 ? 'Start playing' : 'Next';
     var draw = createBoard($('help-board'), N, function (l) {
@@ -395,7 +395,13 @@
 
   // -------------------------------------------------------------- Dialogs
 
-  function openDialog(d) { if (!d.open) d.showModal(); }
+  function openDialog(d) {
+    if (d.open) return;
+    d.showModal();
+    // Otherwise the browser outlines the first button, which looks like a hint.
+    d.tabIndex = -1;
+    d.focus();
+  }
 
   function openNew() {
     var best = load(BEST) || {};
