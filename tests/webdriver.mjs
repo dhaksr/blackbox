@@ -147,17 +147,26 @@ try {
   await click('#continue');
   await click('#palette [data-tile="0"]');
   await click('#try');
-  assert.match(await text('#status'), /Accepted/);
+  await until('the row is accepted', async () => /Accepted/.test(await text('#status')));
   await click('#know');
   for (let i = 1; i <= 6; i++) {
     const orange = await js('return /orange/.test(document.querySelectorAll("#questions .set")[arguments[0]].getAttribute("aria-label"))', i - 1);
     await click(`#questions .question:nth-child(${i}) .say-${orange ? 'yes' : 'no'}`);
   }
   await click('#quiz-check');
-  assert.match(await text('#status'), /cracked it in 1 try!/);
+  await until('Rule Breaker is won', async () => /cracked it in 1 try!/.test(await text('#status')));
   const fit = await js('return [document.documentElement.scrollWidth - innerWidth, document.querySelectorAll("#evidence .set").length]');
   assert.ok(fit[0] <= 0 && fit[1] === 3, 'Rule Breaker fits the width');
   step('Rule Breaker is solved with the server off');
+
+  await go(HOME + 'liars-grid.html');
+  await click('[data-level="hard"]');
+  await click('#hint');
+  assert.match(await text('#status'), /Look only at the numbers in row/);
+  await go(HOME + 'liars-grid.html');
+  await click('#continue');
+  assert.match(await text('#counts'), /Hints: 1/);
+  step("Liar's Grid opens, gives a hint and keeps its game with the server off");
 } catch (e) {
   console.error(e);
   process.exitCode = 1;
