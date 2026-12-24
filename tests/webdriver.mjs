@@ -3,7 +3,8 @@
 //   node tests/webdriver.mjs safari       real Safari, on a Mac
 //   node tests/webdriver.mjs iphone       Safari in the iPhone Simulator, on a Mac
 //   node tests/webdriver.mjs webkitgtk    WebKit on Linux (webkit2gtk-driver)
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { serve } from './server.js';
 
@@ -38,12 +39,55 @@ async function wd(method, path, body, limit = 60000) {
 }
 const js = (script, ...args) => wd('POST', `/session/${session}/execute/sync`, { script, args });
 const go = (url) => wd('POST', `/session/${session}/url`, { url });
+let shots = 0;
+/**
+ * Presses a button as soon as it can be pressed. A simulated iPhone may report a
+ * tap done that the page never got: then the next try is a touch at that place.
+ */
 async function click(css) {
-  const el = await wd('POST', `/session/${session}/element`, { using: 'css selector', value: css });
-  await wd('POST', `/session/${session}/element/${Object.values(el)[0]}/click`, {});
+  let why = 'disabled', tries = 0;
+  await until('press ' + css, async () => {
+    if (await js('const e = document.querySelector(arguments[0]); return !!e && !!e.disabled', css)) return false;
+    try {
+      const el = Object.values(await wd('POST', `/session/${session}/element`, { using: 'css selector', value: css }))[0];
+      await js(`window.heard = [];
+        if (!window.listening) for (const t of ['touchstart', 'pointerdown', 'click']) {
+          window.listening = true;
+          addEventListener(t, (e) => window.heard.push(t + ' on ' + (e.target.id || e.target.tagName) + ' at ' + Math.round(e.clientX) + ',' + Math.round(e.clientY)), true);
+        }`);
+      if (tries++ % 2 === 0) await wd('POST', `/session/${session}/element/${el}/click`, {});
+      else await touch(css);
+      for (let i = 0; i < 12; i++) {
+        // Nothing to ask means that the tap opened another page.
+        const heard = await js('return window.heard || ["click"]');
+        if (heard.some((h) => h.startsWith('click'))) return true;
+        why = 'the page heard ' + (heard.join(', ') || 'nothing');
+        await sleep(250);
+      }
+      console.log(`tap ${tries} on ${css} was lost, ${why}. ` + await js(`const r = document.querySelector(arguments[0]).getBoundingClientRect();
+        const v = window.visualViewport, on = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return JSON.stringify({ button: [r.left, r.top, r.width, r.height], page: [innerWidth, innerHeight, scrollY], seen: [v.width, v.height, v.scale, v.offsetTop],
+          shown: document.visibilityState, focus: document.hasFocus(), there: on && (on.id || on.tagName) })`, css));
+      if (which === 'iphone') screenshot(`lost-tap-${++shots}`);
+      return false;
+    } catch (e) { why = e.message; return false; }
+  }).catch((e) => { throw new Error(`${e.message} (${why})`); });
+}
+/** The whole simulated phone, so that a system message covering the page shows. */
+function screenshot(name) {
+  mkdirSync('test-results', { recursive: true });
+  spawnSync('xcrun', ['simctl', 'io', process.env.SIMULATOR || 'booted', 'screenshot', `test-results/${name}.png`]);
+}
+async function touch(css) {
+  const [x, y] = await js(`const r = document.querySelector(arguments[0]).getBoundingClientRect();
+    return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]`, css);
+  await wd('POST', `/session/${session}/actions`, { actions: [{
+    type: 'pointer', id: 'finger', parameters: { pointerType: which === 'iphone' ? 'touch' : 'mouse' },
+    actions: [{ type: 'pointerMove', duration: 0, x, y }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 80 }, { type: 'pointerUp', button: 0 }]
+  }] });
 }
 const seen = (css, pattern) => until(`${css} shows ${pattern}`, async () => pattern.test(await text(css)));
-const text = (css) => js('return document.querySelector(arguments[0]).textContent', css);
+const text = (css) => js('return document.querySelector(arguments[0])?.textContent ?? ""', css);
 async function until(what, fn) {
   for (let i = 0; i < 60; i++) {
     if (await fn()) return;
@@ -51,15 +95,6 @@ async function until(what, fn) {
   }
   throw new Error('Timed out: ' + what);
 }
-/** What the last page got from its taps, to tell a lost tap from a broken page. */
-const watchTaps = () => js(`window.taps = [];
-  ['touchstart', 'pointerdown', 'pointercancel', 'click'].forEach((t) => addEventListener(t, (e) => {
-    const p = e.touches ? e.touches[0] : e;
-    window.taps.push(t + ' ' + Math.round(p.clientX) + ',' + Math.round(p.clientY) + ' on ' + (e.target.id || e.target.tagName));
-  }, true))`);
-const tapReport = (css) => js(`const el = document.querySelector(arguments[0]), r = el.getBoundingClientRect(), v = window.visualViewport;
-  return JSON.stringify({ taps: window.taps, button: [r.left, r.top, r.width, r.height].map(Math.round), window: [innerWidth, innerHeight],
-    visual: [v.offsetLeft, v.offsetTop, v.width, v.height, v.scale], ready: document.readyState, visible: document.visibilityState, focus: document.hasFocus() })`, css);
 function step(name) { console.log('ok - ' + name); }
 
 try {
@@ -81,24 +116,9 @@ try {
   session = created.sessionId;
   console.log(`${created.capabilities.browserName} ${created.capabilities.browserVersion}`);
 
-  // On the slow simulator a tap can take a moment to arrive, so wait for what it brings.
-  await wd('POST', `/session/${session}/timeouts`, { implicit: 15000 });
-
   await go(URL_);
   assert.equal(await js('return document.getElementById("home").hidden'), false);
-  await watchTaps();
-  // Taps sent while the simulator is still settling can vanish, so try a few times.
-  const helpOpen = () => js('return document.getElementById("dlg-help").open');
-  for (let tries = 1; !(await helpOpen()); tries++) {
-    await click('#home-help');
-    for (let i = 0; i < 20 && !(await helpOpen()); i++) await sleep(250);
-    if (await helpOpen()) break;
-    console.log(`Tap ${tries} did not open the tutorial: ${await tapReport('#home-help')}`);
-    if (tries === 4) {
-      await js('document.getElementById("home-help").click()');
-      throw new Error(`Taps are lost; opened by script instead: ${await helpOpen()}`);
-    }
-  }
+  await click('#home-help');
   await click('#help-board [data-laser="1"]');
   await seen('#help-text', /came out opposite/);
   await click('#help-close');
@@ -170,6 +190,15 @@ try {
   await click('#continue');
   await seen('#score', /^6$/);
   step('2048 opens, swipes and keeps its game with the server off');
+
+  await go(HOME + 'liars-grid.html');
+  await click('[data-level="hard"]');
+  await click('#hint');
+  assert.match(await text('#status'), /Look only at the numbers in row/);
+  await go(HOME + 'liars-grid.html');
+  await click('#continue');
+  assert.match(await text('#counts'), /Hints: 1/);
+  step("Liar's Grid opens, gives a hint and keeps its game with the server off");
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

@@ -49,3 +49,6 @@ jobs:
           xcrun simctl launch "$id" com.apple.mobilesafari
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
       - run: node tests/webdriver.mjs iphone
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: iphone-screenshots, path: test-results/, if-no-files-found: ignore }
