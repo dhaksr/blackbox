@@ -52,7 +52,7 @@ function step(name) { console.log('ok - ' + name); }
 
 try {
   for (let i = 0; ; i++) {
-    try { await wd('GET', '/status'); break; } catch (e) { if (i > 40) throw e; await sleep(250); }
+    try { await wd('GET', '/status'); break; } catch (e) { if (i > 90) throw e; await sleep(1000); }
   }
   const created = await wd('POST', '/session', { capabilities: { alwaysMatch: drv.caps } }, 280000);
   session = created.sessionId;
