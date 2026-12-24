@@ -75,7 +75,18 @@ try {
   assert.equal(await text('#board [data-laser="1"]'), 'H');
   step('laser fires');
 
-  await until('service worker', () => js('return !!navigator.serviceWorker.controller'));
+  // Installed first, then in charge of the next page that opens. Safari may leave
+  // a page that was still loading when the worker started without it.
+  let worker = 'not asked';
+  await until('service worker installed', async () => {
+    worker = await js(`navigator.serviceWorker.getRegistration().then((r) => {
+        window.workerState = !r ? 'not registered' : r.active ? r.active.state : r.waiting ? 'waiting' : r.installing ? 'installing' : 'failed';
+      }, (e) => { window.workerState = String(e); });
+      return window.workerState || 'no answer yet'`);
+    return worker === 'activated';
+  }).catch((e) => { throw new Error(`${e.message} (${worker})`); });
+  await go(URL_);
+  await until('service worker in charge', () => js('return !!navigator.serviceWorker.controller'));
   server.closeAllConnections();
   await new Promise((r) => server.close(r));
   await assert.rejects(fetch(URL_), 'the server must really be off');
