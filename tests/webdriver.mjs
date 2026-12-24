@@ -140,6 +140,22 @@ try {
   assert.equal(await text('#score'), '4');
   step('2048 opens, swipes and keeps its game with the server off');
 
+  await go(HOME + 'jelly-fleet.html');
+  await click('[data-level="easy"]');
+  const [fx, fy] = await js(`const r = document.getElementById('field').getBoundingClientRect();
+    return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height * .8)]`);
+  await wd('POST', `/session/${session}/actions`, { actions: [{
+    type: 'pointer', id: 'finger', parameters: { pointerType: which === 'iphone' ? 'touch' : 'mouse' },
+    actions: [
+      { type: 'pointerMove', duration: 0, x: fx, y: fy }, { type: 'pointerDown', button: 0 },
+      { type: 'pointerMove', duration: 200, x: fx + 12, y: fy }, { type: 'pause', duration: 5000 }, { type: 'pointerUp', button: 0 }
+    ]
+  }] });
+  assert.ok(Number(await text('#score')) > 0, 'holding the pointer pops jellies');
+  await click('#pause');
+  assert.equal(await text('#end-title'), 'Paused');
+  step('Jelly Fleet opens, fires and pauses with the server off');
+
   await go(HOME + 'liars-grid.html');
   await click('[data-level="hard"]');
   await click('#hint');
