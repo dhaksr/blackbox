@@ -42,6 +42,7 @@ async function click(css) {
   const el = await wd('POST', `/session/${session}/element`, { using: 'css selector', value: css });
   await wd('POST', `/session/${session}/element/${Object.values(el)[0]}/click`, {});
 }
+const seen = (css, pattern) => until(`${css} shows ${pattern}`, async () => pattern.test(await text(css)));
 const text = (css) => js('return document.querySelector(arguments[0]).textContent', css);
 async function until(what, fn) {
   for (let i = 0; i < 60; i++) {
@@ -71,11 +72,14 @@ try {
   session = created.sessionId;
   console.log(`${created.capabilities.browserName} ${created.capabilities.browserVersion}`);
 
+  // On the slow simulator a tap can take a moment to arrive, so wait for what it brings.
+  await wd('POST', `/session/${session}/timeouts`, { implicit: 15000 });
+
   await go(URL_);
   assert.equal(await js('return document.getElementById("home").hidden'), false);
   await click('#home-help');
   await click('#help-board [data-laser="1"]');
-  assert.match(await text('#help-text'), /came out opposite/);
+  await seen('#help-text', /came out opposite/);
   await click('#help-close');
   step('home page and tutorial respond');
 
@@ -84,7 +88,7 @@ try {
   await go(URL_);
   await click('#continue');
   await click('#board [data-laser="1"]');
-  assert.equal(await text('#board [data-laser="1"]'), 'H');
+  await seen('#board [data-laser="1"]', /^H$/);
   step('laser fires');
 
   // Installed first, then in charge of the next page that opens. Safari may leave
@@ -106,25 +110,30 @@ try {
   await click('a[href="black-box.html"]');
   await until('Black Box opens', () => js('return !!document.getElementById("continue")'));
   await click('#continue');
-  assert.equal(await text('#board [data-laser="1"]'), 'H');
+  await seen('#board [data-laser="1"]', /^H$/);
   step('opens with the server off, game kept');
 
   for (const c of [6, 13, 20]) await click(`#board [data-cell="${c}"]`);
   await click('#check');
-  assert.match(await text('#status'), /Solved with 1 laser!/);
+  await seen('#status', /Solved with 1 laser!/);
   step('solved offline');
 
   await click('#go-home');
   await click('[data-level="hard"]');
+  await until('hard board', () => js('return document.querySelectorAll("#board .cell").length === 100'));
   const over = await js('return document.documentElement.scrollWidth - innerWidth');
   assert.ok(over <= 0, 'hard board fits the width');
-  assert.equal(await js('return document.querySelectorAll("#board .cell").length'), 100);
   step('hard board fits');
 
   await go(HOME + '2048.html');
-  await js(`localStorage.setItem('2048.game', JSON.stringify({ v: 1, board: [2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    score: 0, state: 'playing', kept: false, prev: null }))`);
+  await js(`localStorage.setItem('2048.game', JSON.stringify({ v: 2, level: 'medium', board: [2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    score: 2, state: 'playing', kept: false, prev: null }))`);
   await go(HOME + '2048.html');
+  await click('#home-help');
+  await click('#help-close');
+  await until('how to play closes', async () => !(await js('return document.getElementById("dlg-help").open')));
+  await click('#continue');
+  await until('2048 board', () => js('return document.querySelectorAll("#board .tile").length === 2'));
   const [x, y] = await js(`const r = document.getElementById('board').getBoundingClientRect();
     return [Math.round(r.left + r.width / 4), Math.round(r.top + r.height / 2)]`);
   await wd('POST', `/session/${session}/actions`, { actions: [{
@@ -134,10 +143,11 @@ try {
       { type: 'pointerMove', duration: 200, x: x + 120, y: y + 10 }, { type: 'pointerUp', button: 0 }
     ]
   }] });
-  await until('2048 swipe', async () => (await text('#score')) === '4');
+  await until('2048 swipe', async () => (await text('#score')) === '6');
   assert.equal(await js('return JSON.parse(localStorage.getItem("2048.game")).board[3]'), 4);
   await go(HOME + '2048.html');
-  assert.equal(await text('#score'), '4');
+  await click('#continue');
+  await seen('#score', /^6$/);
   step('2048 opens, swipes and keeps its game with the server off');
 } catch (e) {
   console.error(e);

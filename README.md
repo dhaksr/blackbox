@@ -5,7 +5,7 @@ Small games in the browser, for phones and computers, that work without internet
 | Genre | Game | Rules |
 | --- | --- | --- |
 | Puzzles | Black Box | As in [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/doc/blackbox.html); a separate implementation |
-| Numbers | 2048 | Slide all the tiles; equal numbers join. Four by four, new tiles are 2 (nine in ten) or 4, reach 2048 and go on |
+| Numbers | 2048 | Slide all the tiles; equal numbers join. New tiles are 2 (nine in ten) or 4. Easy is 5 × 5 and Medium 4 × 4, both to 2048; Hard is 3 × 3, to 256 |
 
 ## Play
 
