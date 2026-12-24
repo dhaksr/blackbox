@@ -38,17 +38,33 @@ async function wd(method, path, body, limit = 60000) {
 }
 const js = (script, ...args) => wd('POST', `/session/${session}/execute/sync`, { script, args });
 const go = (url) => wd('POST', `/session/${session}/url`, { url });
+/** Waits for a button that can be pressed: a simulated iPhone reports a tap done before the page has acted on it. */
 async function click(css) {
-  const el = await wd('POST', `/session/${session}/element`, { using: 'css selector', value: css });
-  await wd('POST', `/session/${session}/element/${Object.values(el)[0]}/click`, {});
+  let why = 'disabled';
+  await until('press ' + css, async () => {
+    if (await js('const e = document.querySelector(arguments[0]); return !!e && !!e.disabled', css)) return false;
+    try {
+      const el = await wd('POST', `/session/${session}/element`, { using: 'css selector', value: css });
+      await wd('POST', `/session/${session}/element/${Object.values(el)[0]}/click`, {});
+      return true;
+    } catch (e) { why = e.message; return false; }
+  }).catch((e) => { throw new Error(`${e.message} (${why})`); });
 }
-const text = (css) => js('return document.querySelector(arguments[0]).textContent', css);
+const text = (css) => js('return document.querySelector(arguments[0])?.textContent', css);
 async function until(what, fn) {
   for (let i = 0; i < 60; i++) {
     if (await fn()) return;
     await sleep(250);
   }
   throw new Error('Timed out: ' + what);
+}
+/** Waits until an element's text is, or for a pattern matches, what it should be. */
+async function shows(css, want) {
+  let got;
+  await until(`${css} shows ${want}`, async () => {
+    got = await text(css);
+    return want instanceof RegExp ? want.test(got) : got === want;
+  }).catch((e) => { throw new Error(`${e.message} (${got})`); });
 }
 function step(name) { console.log('ok - ' + name); }
 
@@ -75,7 +91,7 @@ try {
   assert.equal(await js('return document.getElementById("home").hidden'), false);
   await click('#home-help');
   await click('#help-board [data-laser="1"]');
-  assert.match(await text('#help-text'), /came out opposite/);
+  await shows('#help-text', /came out opposite/);
   await click('#help-close');
   step('home page and tutorial respond');
 
@@ -84,7 +100,7 @@ try {
   await go(URL_);
   await click('#continue');
   await click('#board [data-laser="1"]');
-  assert.equal(await text('#board [data-laser="1"]'), 'H');
+  await shows('#board [data-laser="1"]', 'H');
   step('laser fires');
 
   // Installed first, then in charge of the next page that opens. Safari may leave
@@ -106,19 +122,19 @@ try {
   await click('a[href="black-box.html"]');
   await until('Black Box opens', () => js('return !!document.getElementById("continue")'));
   await click('#continue');
-  assert.equal(await text('#board [data-laser="1"]'), 'H');
+  await shows('#board [data-laser="1"]', 'H');
   step('opens with the server off, game kept');
 
   for (const c of [6, 13, 20]) await click(`#board [data-cell="${c}"]`);
   await click('#check');
-  assert.match(await text('#status'), /Solved with 1 laser!/);
+  await shows('#status', /Solved with 1 laser!/);
   step('solved offline');
 
   await click('#go-home');
   await click('[data-level="hard"]');
+  await until('hard board', async () => await js('return document.querySelectorAll("#board .cell").length') === 100);
   const over = await js('return document.documentElement.scrollWidth - innerWidth');
   assert.ok(over <= 0, 'hard board fits the width');
-  assert.equal(await js('return document.querySelectorAll("#board .cell").length'), 100);
   step('hard board fits');
 
   await go(HOME + '2048.html');
@@ -137,11 +153,12 @@ try {
   await until('2048 swipe', async () => (await text('#score')) === '4');
   assert.equal(await js('return JSON.parse(localStorage.getItem("2048.game")).board[3]'), 4);
   await go(HOME + '2048.html');
-  assert.equal(await text('#score'), '4');
+  await shows('#score', '4');
   step('2048 opens, swipes and keeps its game with the server off');
 
   await go(HOME + 'jelly-fleet.html');
   await click('[data-level="easy"]');
+  await until('the sky opens', () => js('return !document.getElementById("app").hidden'));
   const [fx, fy] = await js(`const r = document.getElementById('field').getBoundingClientRect();
     return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height * .8)]`);
   await wd('POST', `/session/${session}/actions`, { actions: [{
@@ -151,9 +168,9 @@ try {
       { type: 'pointerMove', duration: 200, x: fx + 12, y: fy }, { type: 'pause', duration: 5000 }, { type: 'pointerUp', button: 0 }
     ]
   }] });
-  assert.ok(Number(await text('#score')) > 0, 'holding the pointer pops jellies');
+  await shows('#score', /[1-9]/); // holding the pointer pops jellies
   await click('#pause');
-  assert.equal(await text('#end-title'), 'Paused');
+  await shows('#end-title', 'Paused');
   step('Jelly Fleet opens, fires and pauses with the server off');
 } catch (e) {
   console.error(e);
