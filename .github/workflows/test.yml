@@ -17,7 +17,7 @@ jobs:
           - { name: Chrome and Android, os: ubuntu-latest, install: chromium, projects: "--project=chrome-desktop --project=android-*" }
           - { name: Firefox, os: ubuntu-latest, install: firefox, projects: "--project=firefox-desktop" }
           - { name: Windows Edge and Firefox, os: windows-latest, install: firefox, projects: "--project=edge --project=firefox-desktop" }
-          - { name: Safari engine at Mac iPhone and iPad sizes, os: macos-latest, install: webkit, projects: "--project=safari-mac --project=ipad --project=iphone*" }
+          - { name: Safari engine at Mac iPhone and iPad sizes, os: ubuntu-latest, install: webkit, projects: "--project=safari-mac --project=ipad --project=iphone*" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
