@@ -59,15 +59,17 @@ try {
   console.log(`${created.capabilities.browserName} ${created.capabilities.browserVersion}`);
 
   await go(URL_);
-  assert.equal(await js('return document.getElementById("dlg-help").open'), true);
+  assert.equal(await js('return document.getElementById("home").hidden'), false);
+  await click('#home-help');
   await click('#help-board [data-laser="1"]');
   assert.match(await text('#help-text'), /came out opposite/);
-  await click('#help-skip');
-  step('tutorial opens and responds');
+  await click('#help-close');
+  step('home page and tutorial respond');
 
   await js(`localStorage.setItem('blackbox.game', JSON.stringify({ v: 1, level: 'easy', balls: [6, 13, 20],
-    guesses: [], marks: [], fired: [], revealed: 0, mistakes: 0, state: 'playing', flagged: -1 }))`);
+    guesses: [], marks: [24], fired: [], revealed: 0, mistakes: 0, state: 'playing', flagged: -1 }))`);
   await go(URL_);
+  await click('#continue');
   await click('#board [data-laser="1"]');
   assert.equal(await text('#board [data-laser="1"]'), 'H');
   step('laser fires');
@@ -77,6 +79,7 @@ try {
   await new Promise((r) => server.close(r));
   await assert.rejects(fetch(URL_), 'the server must really be off');
   await go(URL_);
+  await click('#continue');
   assert.equal(await text('#board [data-laser="1"]'), 'H');
   step('opens with the server off, game kept');
 
@@ -85,7 +88,7 @@ try {
   assert.match(await text('#status'), /Solved with 1 laser!/);
   step('solved offline');
 
-  await click('#again');
+  await click('#go-home');
   await click('[data-level="hard"]');
   const over = await js('return document.documentElement.scrollWidth - innerWidth');
   assert.ok(over <= 0, 'hard board fits the width');

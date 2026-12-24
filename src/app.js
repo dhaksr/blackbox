@@ -4,7 +4,6 @@
   var LEVELS = BB.LEVELS;
   var SAVE = 'blackbox.game';
   var BEST = 'blackbox.best';
-  var SEEN_HELP = 'blackbox.seenHelp';
   var SIDES = ['top', 'right', 'bottom', 'left'];
 
   function $(id) { return document.getElementById(id); }
@@ -30,6 +29,45 @@
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', n + ' by ' + n + ' box');
     var lasers = [], cells = [], grid = [];
+    var shown = {}, tipFor = -1, touch = false, timer = 0;
+
+    var tip = document.createElement('div');
+    tip.className = 'tip';
+    tip.hidden = true;
+    tip.setAttribute('aria-hidden', 'true'); // the buttons' own labels say the same
+
+    /** Says in words what the mark on a laser means, and lights up both ends. */
+    function showTip(l) {
+      hideTip();
+      tipFor = l;
+      drawTip();
+    }
+    function drawTip() {
+      var r = shown[tipFor];
+      if (!r) return;
+      var b = lasers[tipFor];
+      b.classList.add('hover');
+      if (r.type === 'exit') lasers[r.other].classList.add('hover');
+      tip.textContent = r.type === 'hit' ? 'Hit a ball' : r.type === 'reflect' ? 'Bounced back' :
+        'In one ' + r.label + ', out the other';
+      tip.hidden = false;
+      // Beside the laser, on the inner side, and never past the board's edge.
+      var side = sideOf(n, tipFor), gap = 6;
+      var x = b.offsetLeft + (b.offsetWidth - tip.offsetWidth) / 2;
+      var y = b.offsetTop + (b.offsetHeight - tip.offsetHeight) / 2;
+      if (side === 0) y = b.offsetTop + b.offsetHeight + gap;
+      if (side === 1) x = b.offsetLeft - tip.offsetWidth - gap;
+      if (side === 2) y = b.offsetTop - tip.offsetHeight - gap;
+      if (side === 3) x = b.offsetLeft + b.offsetWidth + gap;
+      tip.style.left = Math.max(0, Math.min(el.clientWidth - tip.offsetWidth, x)) + 'px';
+      tip.style.top = y + 'px';
+    }
+    function hideTip() {
+      clearTimeout(timer);
+      tipFor = -1;
+      tip.hidden = true;
+      lasers.forEach(function (b) { b.classList.remove('hover'); });
+    }
 
     function add(x, y) {
       var b = document.createElement('button');
@@ -43,7 +81,15 @@
         b.dataset.laser = laser;
         b.dataset.side = sideOf(n, laser);
         lasers[laser] = b;
-        b.addEventListener('click', function () { onLaser(laser); });
+        b.addEventListener('pointerdown', function (e) { touch = e.pointerType !== 'mouse'; });
+        b.addEventListener('click', function () {
+          onLaser(laser);
+          // Phones have no hover, so a tap shows the label for a moment.
+          if (touch) { showTip(laser); timer = setTimeout(hideTip, 2000); }
+        });
+        b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') showTip(laser); });
+        b.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hideTip(); });
+        b.addEventListener('blur', hideTip);
       } else {
         var cell = y * n + x;
         b.className = 'cell';
@@ -59,6 +105,7 @@
       b.addEventListener('focus', function () {
         grid.forEach(function (g) { g.tabIndex = -1; });
         b.tabIndex = 0;
+        if (laser >= 0 && b.matches(':focus-visible')) showTip(laser);
       });
       b.addEventListener('keydown', function (e) {
         var d = { ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowLeft: [-1, 0] }[e.key];
@@ -92,6 +139,7 @@
     var line = document.createElementNS(NS, 'polyline');
     svg.appendChild(line);
     el.appendChild(svg);
+    el.appendChild(tip);
 
     function fill(b, cls, inner, text) {
       var s = document.createElement('span');
@@ -106,6 +154,7 @@
      * view.cells: cell -> 'ball' | 'mark' | 'right' | 'wrong' | 'missed'
      */
     return function update(view) {
+      shown = view.results;
       lasers.forEach(function (b, l) {
         var r = view.results[l];
         var cls = 'laser' + (r ? ' ' + r.type : '');
@@ -129,6 +178,7 @@
       line.setAttribute('points', (view.path || []).map(function (p) {
         return (p.x + 1.5) + ',' + (p.y + 1.5);
       }).join(' '));
+      drawTip();
     };
   }
 
@@ -139,7 +189,8 @@
       var r = BB.fire(n, balls, l);
       if (r.type === 'exit') {
         pair++;
-        out[l] = out[r.exit] = { type: 'exit', label: String(pair) };
+        out[l] = { type: 'exit', label: String(pair), other: r.exit };
+        out[r.exit] = { type: 'exit', label: String(pair), other: l };
       } else {
         out[l] = { type: r.type, label: r.type === 'hit' ? 'H' : 'R' };
       }
@@ -203,7 +254,15 @@
       v: 1, level: level, balls: BB.randomBalls(lv.n, lv.balls), guesses: [], marks: [],
       fired: [], revealed: 0, mistakes: 0, state: 'playing', flagged: -1
     });
+    view('game');
     render('Tap an arrow to fire a laser into the box.');
+  }
+
+  /** Switches between the home page and the game. */
+  function view(name) {
+    $('home').hidden = name !== 'home';
+    $('app').hidden = name !== 'game';
+    window.scrollTo(0, 0);
   }
 
   function shots() { return game.fired.length - game.revealed; }
@@ -365,10 +424,11 @@
     helpAt = i;
     var h = HELP[i], N = 5, done = false;
     var fired = h.fired || [];
+    $('help-back').disabled = i === 0;
     $('help-step').textContent = (i + 1) + ' of ' + HELP.length;
     $('help-topic').textContent = h.title;
     $('help-text').textContent = h.text;
-    $('help-next').textContent = i === HELP.length - 1 ? 'Start playing' : 'Next';
+    $('help-next').textContent = i < HELP.length - 1 ? 'Next' : $('home').hidden ? 'Back to the game' : inProgress() ? 'Done' : 'Play an easy game';
     var draw = createBoard($('help-board'), N, function (l) {
       if (h.find || l !== h.laser || done) return;
       done = true;
@@ -403,10 +463,17 @@
     d.focus();
   }
 
-  function openNew() {
+  function inProgress() {
+    return !!game && game.state === 'playing' && (game.fired.length > 0 || game.guesses.length > 0 || game.marks.length > 0);
+  }
+
+  function goHome() {
     var best = load(BEST) || {};
-    $('new-note').textContent = game && game.state === 'playing' && (game.fired.length || game.guesses.length)
-      ? 'This replaces the game you are playing.' : 'Choose a size.';
+    var going = inProgress();
+    $('continue').hidden = !going;
+    if (going) $('continue').textContent = 'Continue your ' + LEVELS[game.level].name.toLowerCase() + ' game';
+    $('home-help').classList.toggle('primary', !going && !Object.keys(best).length);
+    $('new-note').textContent = going ? 'This replaces the game you are playing.' : '';
     $('levels').replaceChildren.apply($('levels'), Object.keys(LEVELS).map(function (k) {
       var lv = LEVELS[k], b = document.createElement('button');
       var name = document.createElement('b'), info = document.createElement('small');
@@ -417,21 +484,30 @@
         (Number.isInteger(best[k]) ? '. Best: ' + plural(best[k], 'laser') : '');
       b.append(name, info);
       b.addEventListener('click', function () {
-        $('dlg-new').close();
         newGame(k);
       });
       return b;
     }));
-    openDialog($('dlg-new'));
+    view('home');
   }
 
-  $('new').addEventListener('click', openNew);
-  $('again').addEventListener('click', openNew);
-  $('help').addEventListener('click', function () { showHelp(0); openDialog($('dlg-help')); });
-  $('help-next').addEventListener('click', function () {
-    if (helpAt < HELP.length - 1) showHelp(helpAt + 1); else $('dlg-help').close();
+  function openHelp() { showHelp(0); openDialog($('dlg-help')); }
+
+  $('go-home').addEventListener('click', goHome);
+  $('continue').addEventListener('click', function () {
+    show(game);
+    view('game');
+    render('Your game is where you left it.');
   });
-  $('dlg-help').addEventListener('close', function () { store(SEEN_HELP, true); });
+  $('again').addEventListener('click', function () { newGame(game.level); });
+  $('help').addEventListener('click', openHelp);
+  $('home-help').addEventListener('click', openHelp);
+  $('help-next').addEventListener('click', function () {
+    if (helpAt < HELP.length - 1) { showHelp(helpAt + 1); return; }
+    $('dlg-help').close();
+    if (!$('home').hidden) { if (inProgress()) goHome(); else newGame('easy'); }
+  });
+  $('help-back').addEventListener('click', function () { if (helpAt > 0) showHelp(helpAt - 1); });
   $('mode-ball').addEventListener('click', function () { setMode('ball'); });
   $('mode-mark').addEventListener('click', function () { setMode('mark'); });
   $('check').addEventListener('click', onCheck);
@@ -446,12 +522,9 @@
   var saved = load(SAVE);
   if (validGame(saved)) {
     if (!(Number.isInteger(saved.flagged) && saved.flagged < 4 * LEVELS[saved.level].n)) saved.flagged = -1;
-    show(saved);
-    render(saved.state === 'playing' ? 'Welcome back. Your game is where you left it.' : 'This game is finished. Tap any laser to see its path.');
-  } else {
-    newGame('easy');
+    game = saved;
   }
-  if (!load(SEEN_HELP)) { showHelp(0); openDialog($('dlg-help')); }
+  goHome();
 
   // Offline use needs a web address; a copy opened as a file is offline already.
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
