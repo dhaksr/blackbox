@@ -27,21 +27,18 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.install }}
       - run: npx playwright test ${{ matrix.projects }}
   safari:
-    name: Real Safari (${{ matrix.target }})
+    name: Real Safari on a Mac and a simulated iPhone
     runs-on: macos-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [safari, iphone]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: sudo safaridriver --enable
-      - if: matrix.target == 'iphone'
+      - run: node tests/webdriver.mjs safari
+      - name: Start the iPhone Simulator
         run: |
           id=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b
-      - run: node tests/webdriver.mjs ${{ matrix.target }}
+      - run: node tests/webdriver.mjs iphone

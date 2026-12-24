@@ -1,6 +1,6 @@
-/* Keeps a copy of the game so that it opens without internet. */
-const CACHE = 'blackbox-v1';
-const FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+/* Keeps a copy of every game so that they open without internet. */
+const CACHE = 'offline-games-2bfcc42037';
+const FILES = ['./', 'black-box.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE)
@@ -11,25 +11,21 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
     .then((keys) => Promise.all(keys
-      .filter((k) => k.startsWith('blackbox-') && k !== CACHE)
+      .filter((k) => /^(offline-games|blackbox)-/.test(k) && k !== CACHE)
       .map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
-// Answer from the saved copy at once, and refresh it for next time.
+// Every saved file is answered from the saved copy, so that a set of files
+// always belongs together. A new version arrives with a new copy of this file.
 self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
-  const isPage = e.request.mode === 'navigate';
-  const key = isPage ? new URL('./', self.registration.scope).href : url.href;
-  const fresh = fetch(isPage ? key : e.request).then(async (res) => {
-    // A wifi sign-in page must never replace the game: it arrives redirected.
-    if (res.ok && !res.redirected && res.type === 'basic') {
-      const cache = await caches.open(CACHE);
-      await cache.put(key, res.clone());
-    }
-    return res;
-  });
-  e.waitUntil(fresh.catch(() => {}));
-  e.respondWith(caches.open(CACHE).then((c) => c.match(key)).then((hit) => hit || fresh));
+  const home = new URL('./', self.registration.scope).href;
+  let key = url.origin + url.pathname;
+  if (key === home + 'index.html') key = home;
+  if (!FILES.some((f) => new URL(f, home).href === key)) return;
+  e.respondWith(caches.open(CACHE)
+    .then((c) => c.match(key))
+    .then((hit) => hit || fetch(e.request)));
 });

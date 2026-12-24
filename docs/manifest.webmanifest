@@ -1,7 +1,7 @@
 {
-  "name": "Black Box",
-  "short_name": "Black Box",
-  "description": "Find the hidden balls by firing lasers into the box.",
+  "name": "Offline Games",
+  "short_name": "Games",
+  "description": "Small games that work without internet.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

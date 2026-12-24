@@ -1,0 +1,18 @@
+[
+  {
+    "genre": "Puzzles",
+    "games": [
+      { "id": "black-box", "name": "Black Box", "text": "Fire lasers to find the hidden balls", "ready": true }
+    ]
+  },
+  {
+    "genre": "Numbers",
+    "games": [
+      { "id": "2048", "name": "2048", "text": "Slide and join the number tiles to reach 2048", "ready": false }
+    ]
+  },
+  { "genre": "Words", "games": [] },
+  { "genre": "Cards", "games": [] },
+  { "genre": "Board games", "games": [] },
+  { "genre": "Arcade", "games": [] }
+]

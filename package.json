@@ -1,12 +1,12 @@
 {
-  "name": "blackbox",
+  "name": "offline-games",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node tools/build.js",
     "start": "node tests/server.js",
-    "test:rules": "node --test tests/engine.test.js",
+    "test:rules": "node --test tests/*.test.js",
     "test": "npm run test:rules && playwright test"
   },
   "devDependencies": {

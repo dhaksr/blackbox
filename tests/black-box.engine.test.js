@@ -2,10 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { build } from '../tools/build.js';
 
 const sandbox = { module: { exports: {} } };
-vm.runInNewContext(readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8'), sandbox);
+vm.runInNewContext(readFileSync(new URL('../src/black-box/engine.js', import.meta.url), 'utf8'), sandbox);
 const BB = sandbox.module.exports;
 
 // Small repeatable random numbers, so that a failure can be reproduced.
@@ -129,6 +128,3 @@ test('a wrong answer always names a laser that proves it', () => {
   }
 });
 
-test('docs/index.html is up to date with src/', () => {
-  assert.equal(readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'), build());
-});

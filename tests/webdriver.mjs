@@ -23,7 +23,8 @@ const drv = DRIVERS[which];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const driver = spawn(drv.cmd, drv.args, { stdio: 'inherit' });
 const server = await serve(4180);
-const URL_ = 'http://localhost:4180/blackbox/';
+const HOME = 'http://localhost:4180/blackbox/';
+const URL_ = HOME + 'black-box.html';
 let session = '';
 
 async function wd(method, path, body, limit = 60000) {
@@ -78,7 +79,9 @@ try {
   server.closeAllConnections();
   await new Promise((r) => server.close(r));
   await assert.rejects(fetch(URL_), 'the server must really be off');
-  await go(URL_);
+  await go(HOME);
+  await click('a[href="black-box.html"]');
+  await until('Black Box opens', () => js('return !!document.getElementById("continue")'));
   await click('#continue');
   assert.equal(await text('#board [data-laser="1"]'), 'H');
   step('opens with the server off, game kept');

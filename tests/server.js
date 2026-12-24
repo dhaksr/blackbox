@@ -30,5 +30,5 @@ export function serve(port) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT) || 4173;
   await serve(port);
-  console.log(`Black Box: http://localhost:${port}/blackbox/`);
+  console.log(`Games: http://localhost:${port}/blackbox/`);
 }

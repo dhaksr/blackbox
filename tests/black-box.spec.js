@@ -19,7 +19,7 @@ async function open(page, game = base) {
     sessionStorage.setItem('seeded', '1');
     if (g !== null) localStorage.setItem('blackbox.game', typeof g === 'string' ? g : JSON.stringify(g));
   }, game);
-  await page.goto('./');
+  await page.goto('./black-box.html');
 }
 /** Opens the game and goes on with the seeded one, or starts an easy one. */
 async function play(page, game = { ...base, marks: [24] }) {
@@ -207,7 +207,7 @@ test('works when the browser blocks storage', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } });
   });
-  await page.goto('./');
+  await page.goto('./black-box.html');
   await tap(page, page.locator('[data-level="easy"]'));
   await tap(page, laser(page, 2));
   await expect(page.locator('#counts')).toContainText('Lasers: 1');
@@ -245,7 +245,7 @@ test('works offline after one visit', async ({ page, context, browserName }) => 
   await page.reload();
   await page.locator('#continue').click();
   await expect(laser(page, 1)).toHaveText('H');
-  await page.goto('./?from=home');
+  await page.goto('./black-box.html?from=home');
   await page.locator('#continue').click();
   await tap(page, laser(page, 18));
   await expect(laser(page, 18)).toHaveText('R');
