@@ -6,6 +6,7 @@ Small games in the browser, for phones and computers, that work without internet
 | --- | --- | --- |
 | Puzzles | Black Box | As in [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/doc/blackbox.html); a separate implementation |
 | Numbers | 2048 | Slide all the tiles; equal numbers join. Four by four, new tiles are 2 (nine in ten) or 4, reach 2048 and go on |
+| Arcade | Jelly Fleet | Steer, fire and pop the fleet before it lands. Three levels, endless waves, a queen every fifth |
 
 ## Play
 
