@@ -137,7 +137,10 @@ dialog p { margin-bottom: 12px; }
   header button { padding: 6px; font-size: .9rem; }
   header h1 { font-size: 1.1rem; }
   .row button { padding: 6px; }
-  dialog { padding: 12px; }
+  dialog { padding: 10px 12px; font-size: .92rem; }
+  #help-head { margin-bottom: 6px; padding-bottom: 6px; }
+  #help-demo { min-height: 238px; }
+  #help-play { gap: 8px; margin-top: 8px; }
 }
 
 /* A phone on its side, or a computer: the tried rows on the left, the controls on the right. */

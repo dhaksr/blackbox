@@ -303,7 +303,7 @@
       text: 'The best way to learn is to change one thing. Tap the glowing circle to make it blue and try again.',
       done: 'Rejected! Only the colour changed, so the orange must matter.' },
     { title: 'Use what you see', seen: [A, B, [7, 1, 3], [6, 7, 5]], choices: [[8, 8, 1], [6, 3, 7]],
-      text: 'Which of the two rows at the bottom will be accepted? Look for what the accepted rows share and the rejected rows lack. Tap it.',
+      text: 'Tap the row at the bottom that will be accepted. Look for what the accepted rows share and the rejected rows lack.',
       wrong: 'Not that one. Both accepted rows have an orange tile, and no rejected row has one. Try the other.',
       done: 'Yes! The rule here is: at least one tile is orange.' },
     { title: 'Prove it', seen: [A, B, [7, 1, 3], [6, 7, 5]], row: [2, 6, 0], answer: true,
