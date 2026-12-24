@@ -12,7 +12,8 @@ const DRIVERS = {
   safari: { cmd: 'safaridriver', args: ['-p', '4501'], caps: { browserName: 'safari' } },
   iphone: {
     cmd: 'safaridriver', args: ['-p', '4501'],
-    caps: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' }
+    caps: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone',
+      ...(process.env.SIMULATOR && { 'safari:deviceUDID': process.env.SIMULATOR }) }
   },
   webkitgtk: {
     cmd: 'WebKitWebDriver', args: ['--port=4501'],
@@ -55,7 +56,18 @@ try {
   for (let i = 0; ; i++) {
     try { await wd('GET', '/status'); break; } catch (e) { if (i > 90) throw e; await sleep(1000); }
   }
-  const created = await wd('POST', '/session', { capabilities: { alwaysMatch: drv.caps } }, 280000);
+  // On a busy machine Safari in the simulator can miss the driver's one-minute
+  // limit for its first start. Nothing has been tested yet, so ask again.
+  let created;
+  for (let tries = 1; !created; tries++) {
+    try {
+      created = await wd('POST', '/session', { capabilities: { alwaysMatch: drv.caps } }, 280000);
+    } catch (e) {
+      if (which !== 'iphone' || tries === 4) throw e;
+      console.log(`Safari did not start (${tries}): ${e.message}`);
+      await sleep(5000);
+    }
+  }
   session = created.sessionId;
   console.log(`${created.capabilities.browserName} ${created.capabilities.browserVersion}`);
 

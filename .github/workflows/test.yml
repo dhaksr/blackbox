@@ -41,4 +41,6 @@ jobs:
           id=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b
+          xcrun simctl launch "$id" com.apple.mobilesafari
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
       - run: node tests/webdriver.mjs iphone
