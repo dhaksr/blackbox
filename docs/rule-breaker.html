@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rule Breaker</title>
+<meta name="description" content="A secret rule decides which rows of tiles are accepted. Work it out. Works offline.">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Games">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3efe6; --card: #fffdf8; --ink: #22242a; --soft: #5d5f66; --line: #cbc4b4;
+  --accent: #1f5f8b; --accent-ink: #fff; --yes: #1b7a4b; --no: #b3261e;
+  --tile: #24272f; --tile-line: #3d424e; --ring: #e07b00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191b20; --card: #23262d; --ink: #f0ede6; --soft: #b0b2ba; --line: #454954;
+    --accent: #8cc8f0; --accent-ink: #10212e; --yes: #63d19c; --no: #ff8b7e;
+    --tile: #0e0f12; --tile-line: #454954; --ring: #ffb52e;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+h1 { font-size: 1.25rem; margin: 0 auto; white-space: nowrap; }
+h2 { font-size: 1.25rem; margin: 0 0 8px; }
+p { margin: 0; }
+button {
+  font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; min-height: 44px; padding: 6px 14px; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; gap: 8px; }
+.row button { flex: 1; }
+
+#home { max-width: 420px; margin: 0 auto; padding: 20px 16px; text-align: center; }
+#all-games { display: flex; align-items: center; gap: 5px; width: max-content; min-height: 44px; margin-top: -12px; color: var(--accent); font-weight: 600; text-decoration: none; }
+#home h1 { font-size: 2rem; margin: 4px 0; }
+#home h2 { margin: 22px 0 4px; }
+#home > button { width: 100%; min-height: 52px; margin-top: 10px; }
+#home p { color: var(--soft); }
+#new-note:not(:empty) { margin-bottom: 8px; }
+#levels { display: grid; gap: 8px; margin-bottom: 16px; }
+#levels button { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
+#levels small { color: var(--soft); font-size: .9rem; text-align: right; }
+
+/* The game fills the screen; only the list of tried rows scrolls. */
+#app {
+  --full: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-width: 560px; height: var(--full); margin: 0 auto; padding: 8px; display: flex; flex-direction: column;
+}
+@supports (height: 100dvh) {
+  #app { --full: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+}
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+header button { white-space: nowrap; }
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+
+.evidence { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+main .evidence { flex: 1; min-height: 0; }
+.side { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+.side h3 { flex: none; margin: 0; padding: 4px 8px; font-size: .95rem; text-align: center; border-bottom: 1px solid var(--line); }
+.side.yes h3 { color: var(--yes); }
+.side.no h3 { color: var(--no); }
+.list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px; overscroll-behavior: contain; }
+.list .set { width: 100%; min-height: 44px; padding: 4px 2px; border: 2px solid transparent; background: none; }
+.list .set.new { border-color: var(--ring); }
+.set { display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: 10px; }
+.tile {
+  flex: 0 1 auto; width: 30px; aspect-ratio: 1; min-width: 0; border-radius: 6px;
+  background: var(--tile); border: 1px solid var(--tile-line);
+}
+.tile svg { display: block; width: 100%; height: 100%; }
+
+#counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; color: var(--soft); font-size: .95rem; }
+#counts b { color: var(--ink); }
+#status { min-height: 2.8em; margin: 2px 0 6px; text-align: center; display: flex; align-items: center; justify-content: center; }
+#status.yes { color: var(--yes); font-weight: 600; }
+#status.no { color: var(--no); font-weight: 600; }
+#bench { display: flex; justify-content: center; align-items: stretch; gap: 8px; }
+#slots { flex: 0 1 auto; min-width: 0; display: flex; gap: 5px; justify-content: center; align-items: center; }
+#slots button { flex: 0 1 auto; width: 60px; min-width: 0; min-height: 0; aspect-ratio: 1; padding: 0; border-width: 2px; border-style: dashed; border-color: var(--soft); overflow: hidden; }
+#slots button.full { background: var(--tile); border-style: solid; border-color: var(--tile-line); }
+#slots button.at { border-color: var(--ring); box-shadow: 0 0 0 2px var(--ring); }
+#slots svg, #palette svg { display: block; width: 100%; height: 100%; }
+#try { flex: 1 0 70px; max-width: 112px; padding: 6px; }
+#under { display: flex; gap: 8px; margin-top: 8px; }
+#palette { flex: none; display: grid; grid-template-columns: repeat(3, 50px); grid-auto-rows: 46px; gap: 5px; }
+#palette button { padding: 3px; min-height: 0; background: var(--tile); border-color: var(--tile-line); }
+#palette button:active { border-color: var(--ring); }
+#actions { flex: 1; display: grid; gap: 5px; }
+#actions button { padding: 4px 8px; }
+
+#questions { display: grid; gap: 4px; margin-bottom: 8px; }
+.question { display: flex; align-items: center; gap: 6px; }
+.question .set { flex: 1; justify-content: flex-start; }
+.question .tile { width: 34px; }
+.question button { flex: none; width: 72px; padding: 4px; }
+.question button[aria-pressed="true"] { font-weight: 700; color: var(--bg); }
+.question .say-yes[aria-pressed="true"] { background: var(--yes); border-color: var(--yes); }
+.question .say-no[aria-pressed="true"] { background: var(--no); border-color: var(--no); }
+#rule { padding: 12px; margin-bottom: 8px; border: 2px solid var(--yes); border-radius: 12px; background: var(--card); text-align: center; }
+#rule h2 { font-size: 1rem; color: var(--soft); margin: 0 0 2px; }
+#rule p { font-size: 1.1rem; font-weight: 600; }
+#again { width: 100%; min-height: 52px; }
+.testing .evidence { display: none; }
+.testing #panel { margin: auto 0; }
+
+dialog {
+  border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink);
+  width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 18px;
+}
+dialog:focus { outline: none; }
+dialog::backdrop { background: #000a; }
+dialog p { margin-bottom: 12px; }
+#help-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+#help-head h2 { margin: 0 auto 0 0; }
+#help-close { width: 44px; padding: 0; }
+#help-step { color: var(--soft); font-size: .9rem; }
+#help-topic { font-size: 1.05rem; margin: 0 0 4px; }
+#help-text { min-height: 5.6em; }
+#help-demo { min-height: 252px; margin-bottom: 12px; }
+#help-evidence .list { min-height: 100px; }
+#help-play { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }
+#help-play .tile { width: 48px; }
+#help-play .own { flex: 1 0 100%; }
+#help-play button .tile { width: 34px; }
+#help-play .glow { border: 2px solid var(--ring); animation: glow 1.2s ease-in-out infinite alternate; }
+#help-play button.tile { padding: 0; min-height: 0; }
+@keyframes glow { from { box-shadow: 0 0 0 1px var(--ring); } to { box-shadow: 0 0 0 4px var(--ring); } }
+@media (prefers-reduced-motion: reduce) { #help-play .glow { animation: none; } }
+@media (hover: hover) { button:not(:disabled):hover { filter: brightness(1.08); } }
+
+@media (max-width: 359px) {
+  header { gap: 4px; }
+  header button { padding: 6px; font-size: .9rem; }
+  header h1 { font-size: 1.1rem; }
+  .row button { padding: 6px; }
+  dialog { padding: 12px; }
+}
+
+/* A phone on its side, or a computer: the tried rows on the left, the controls on the right. */
+@media (min-width: 860px) and (min-height: 521px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  #app { max-width: 900px; }
+  main { flex-direction: row; justify-content: center; gap: 20px; }
+  #panel { flex: 0 0 310px; }
+  .testing #panel { flex: 0 1 620px; }
+}
+@media (min-width: 860px) and (min-height: 521px) {
+  #app { max-height: 760px; padding-top: 16px; }
+  #panel { flex-basis: 360px; }
+  .tile { width: 38px; }
+  #palette { grid-template-columns: repeat(3, 58px); grid-auto-rows: 54px; }
+  /* There is room to look back at the tried rows while answering. */
+  .testing .evidence { display: grid; }
+  .testing #panel { flex: 0 0 360px; margin: 0; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  #status { min-height: 0; margin: 0 0 4px; }
+  #slots button { width: 48px; }
+  #dlg-help[open] { width: min(720px, calc(100vw - 24px)); padding: 12px 16px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr auto; gap: 0 20px; }
+  #help-head { grid-column: 1 / 3; margin-bottom: 8px; padding-bottom: 6px; }
+  #help-demo { grid-column: 2; grid-row: 2 / 5; min-height: 0; margin: 0; }
+  #help-play .tile { width: 38px; }
+  #help-play button { padding: 6px 10px; }
+  #help-text { min-height: 0; margin-bottom: 6px; }
+  #help-play { margin-top: 8px; gap: 8px; }
+  #help-evidence .list { min-height: 98px; }
+  #help-play .own { flex: none; }
+  .testing #questions { grid-template-columns: 1fr 1fr; gap: 6px 20px; }
+}
+</style>
+</head>
+<body>
+<div id="home" hidden>
+  <a id="all-games" href="index.html"><span aria-hidden="true">‹ </span>All games</a>
+  <svg viewBox="0 0 100 100" width="96" height="96" aria-hidden="true">
+    <rect x="8" y="8" width="84" height="84" rx="10" fill="#24272f"/>
+    <circle cx="30" cy="34" r="11" fill="#ff8f2b"/>
+    <path d="M59 23h22v22H59z" fill="#5aa9f5"/>
+    <path d="M30 57l13 22H17z" fill="#f4f1ea"/>
+    <path d="M63 63q0-8 8-8t8 7q0 5-8 9v3" fill="none" stroke="#4cc38a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="71" cy="82" r="3.200" fill="#4cc38a"/>
+  </svg>
+  <h1>Rule Breaker</h1>
+  <p>A secret rule decides which rows of tiles are accepted. Try some, and work out the rule.</p>
+  <button type="button" id="continue" class="primary"></button>
+  <button type="button" id="home-help">How to play</button>
+  <h2>New game</h2>
+  <p id="new-note"></p>
+  <div id="levels"></div>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <button type="button" id="go-home"><span aria-hidden="true">‹ </span>Back</button>
+    <h1>Rule Breaker</h1>
+    <button type="button" id="help">How to play</button>
+  </header>
+  <main id="main">
+    <div id="evidence" class="evidence"></div>
+    <section id="panel" aria-label="Game controls">
+      <p id="counts"></p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="tools">
+        <div id="bench">
+          <div id="slots" role="group" aria-label="Your row"></div>
+          <button type="button" id="try" class="primary">Try it</button>
+        </div>
+        <div id="under">
+          <div id="palette" role="group" aria-label="Tiles to use"></div>
+          <div id="actions">
+            <button type="button" id="know">I know the rule</button>
+            <button type="button" id="hint">Hint</button>
+            <button type="button" id="giveup">Give up</button>
+          </div>
+        </div>
+      </div>
+      <div id="quiz" hidden>
+        <div id="questions"></div>
+        <div class="row">
+          <button type="button" id="quiz-back">Keep trying</button>
+          <button type="button" id="quiz-check" class="primary">Check answers</button>
+        </div>
+      </div>
+      <div id="end" hidden>
+        <div id="rule"><h2>The secret rule</h2><p id="rule-text"></p></div>
+        <button type="button" id="again" class="primary">Play again</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg-giveup" aria-labelledby="giveup-title">
+  <h2 id="giveup-title">Show the rule?</h2>
+  <p>This ends the game and tells you the secret rule.</p>
+  <div class="row">
+    <button type="button" data-close>Keep playing</button>
+    <button type="button" id="giveup-yes" class="primary">Show the rule</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-help" aria-labelledby="help-title">
+  <div id="help-head">
+    <h2 id="help-title">How to play</h2>
+    <span id="help-step"></span>
+    <button type="button" data-close id="help-close" aria-label="Close how to play">✕</button>
+  </div>
+  <h3 id="help-topic"></h3>
+  <p id="help-text" aria-live="polite"></p>
+  <div id="help-demo">
+    <div id="help-evidence" class="evidence"></div>
+    <div id="help-play"></div>
+  </div>
+  <div class="row">
+    <button type="button" id="help-back">Back</button>
+    <button type="button" id="help-next" class="primary">Next</button>
+  </div>
+</dialog>
+
+<noscript>Rule Breaker needs JavaScript to run.</noscript>
+<script>
+/*
+ * The secret rules of Rule Breaker, with no page code.
+ * A tile is a number from 0 to 8: colour * 3 + shape. A row is a list of tiles.
+ */
+(function (root) {
+  'use strict';
+  var COLOURS = ['orange', 'blue', 'white'];
+  var SHAPES = ['circle', 'square', 'triangle'];
+  var LEVELS = {
+    easy: { name: 'Easy', n: 3, start: 1, info: 'Rows of 3, one simple rule' },
+    medium: { name: 'Medium', n: 4, start: 1, info: 'Rows of 4, trickier rules' },
+    hard: { name: 'Hard', n: 4, start: 2, info: 'Rows of 4, two-part rules' }
+  };
+  var QUESTIONS = 6;
+
+  // A feature is a colour (0 to 2) or a shape (3 to 5).
+  function is(tile, f) { return f < 3 ? Math.floor(tile / 3) === f : tile % 3 === f - 3; }
+  function count(row, f) {
+    var c = 0;
+    for (var i = 0; i < row.length; i++) if (is(row[i], f)) c++;
+    return c;
+  }
+  function word(f) { return f < 3 ? COLOURS[f] : SHAPES[f - 3]; }
+  function a(w) { return (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w; }
+  function tileIs(f) { return f < 3 ? word(f) : a(word(f)); }        // "is orange", "is a circle"
+  function many(f) { return f < 3 ? word(f) + ' tiles' : word(f) + 's'; } // "orange tiles", "circles"
+  function one(f) { return a(word(f)) + (f < 3 ? ' tile' : ''); }    // "an orange tile", "a circle"
+  function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function tileName(t) { return COLOURS[Math.floor(t / 3)] + ' ' + SHAPES[t % 3]; }
+
+  // What two tiles share: kind 0 is colour, kind 1 is shape.
+  function look(tile, kind) { return kind ? tile % 3 : Math.floor(tile / 3); }
+  function distinct(row, kind) {
+    var seen = {};
+    row.forEach(function (t) { seen[look(t, kind)] = 1; });
+    return Object.keys(seen).length;
+  }
+  function neighbours(row, fn) {
+    for (var i = 1; i < row.length; i++) if (fn(row[i - 1], row[i])) return true;
+    return false;
+  }
+
+  var WHERE = 'Look at where the tiles are in the row.';
+  var HOW_MANY = 'Count the tiles.';
+  var BESIDE = 'Look at tiles that are next to each other.';
+  var KIND = ['colour', 'shape'];
+
+  /** kind: 0 about colour, 1 about shape, 2 about both. */
+  function law(id, kind, hint, text, test) {
+    return { id: id, kind: kind, hint: hint, text: text, test: test };
+  }
+
+  function simple(n) {
+    var out = [];
+    for (var i = 0; i < 6; i++) (function (f) {
+      var k = f < 3 ? 0 : 1;
+      out.push(
+        law('has' + f, k, HOW_MANY, 'At least one tile is ' + tileIs(f), function (r) { return count(r, f) > 0; }),
+        law('no' + f, k, HOW_MANY, 'No tile is ' + tileIs(f), function (r) { return count(r, f) === 0; }),
+        law('one' + f, k, HOW_MANY, 'Exactly one tile is ' + tileIs(f), function (r) { return count(r, f) === 1; }),
+        law('two' + f, k, HOW_MANY, 'At least two tiles are ' + (f < 3 ? word(f) : many(f)), function (r) { return count(r, f) > 1; }),
+        law('first' + f, k, WHERE, 'The first tile is ' + tileIs(f), function (r) { return is(r[0], f); }),
+        law('last' + f, k, WHERE, 'The last tile is ' + tileIs(f), function (r) { return is(r[n - 1], f); }));
+    })(i);
+    [0, 1].forEach(function (k) {
+      out.push(
+        law('ends' + k, k, WHERE, 'The first and last tiles are the same ' + KIND[k], function (r) { return look(r[0], k) === look(r[n - 1], k); }),
+        law('odds' + k, k, WHERE, 'The first and last tiles are different ' + KIND[k] + 's', function (r) { return look(r[0], k) !== look(r[n - 1], k); }));
+    });
+    return out;
+  }
+
+  function easy() {
+    var out = simple(3);
+    for (var i = 0; i < 6; i++) (function (f) {
+      out.push(law('mid' + f, f < 3 ? 0 : 1, WHERE, 'The middle tile is ' + tileIs(f), function (r) { return is(r[1], f); }));
+    })(i);
+    [0, 1].forEach(function (k) {
+      out.push(
+        law('all' + k, k, HOW_MANY, 'All three tiles are different ' + KIND[k] + 's', function (r) { return distinct(r, k) === 3; }),
+        law('pair' + k, k, HOW_MANY, 'At least two tiles are the same ' + KIND[k], function (r) { return distinct(r, k) < 3; }));
+    });
+    return out;
+  }
+
+  function medium() {
+    var out = [];
+    [0, 1].forEach(function (k) {
+      out.push(
+        law('apart' + k, k, BESIDE, 'No two tiles next to each other are the same ' + KIND[k], function (r) {
+          return !neighbours(r, function (x, y) { return look(x, k) === look(y, k); });
+        }),
+        law('touch' + k, k, BESIDE, 'Two tiles next to each other are the same ' + KIND[k], function (r) {
+          return neighbours(r, function (x, y) { return look(x, k) === look(y, k); });
+        }),
+        law('every' + k, k, HOW_MANY, 'All three ' + KIND[k] + 's are in the row', function (r) { return distinct(r, k) === 3; }),
+        law('ends' + k, k, WHERE, 'The first and last tiles are the same ' + KIND[k], function (r) { return look(r[0], k) === look(r[3], k); }));
+    });
+    for (var i = 0; i < 6; i++) for (var j = 0; j < 6; j++) (function (f, g) {
+      var k = f < 3 ? 0 : 1, same = k === (g < 3 ? 0 : 1);
+      if (f === g) {
+        out.push(
+          law('exact' + f, k, HOW_MANY, 'Exactly two tiles are ' + (f < 3 ? word(f) : many(f)), function (r) { return count(r, f) === 2; }),
+          law('even' + f, k, HOW_MANY, 'The number of ' + many(f) + ' is even (none is fine too)', function (r) { return count(r, f) % 2 === 0; }),
+          law('odd' + f, k, HOW_MANY, 'The number of ' + many(f) + ' is odd', function (r) { return count(r, f) % 2 === 1; }));
+        return;
+      }
+      if (same) {
+        out.push(law('more' + f + g, k, HOW_MANY, 'There are more ' + many(f) + ' than ' + many(g), function (r) { return count(r, f) > count(r, g); }));
+        if (f < g) out.push(law('equal' + f + g, k, HOW_MANY, 'There are as many ' + many(f) + ' as ' + many(g) + ' (none of either is fine too)', function (r) { return count(r, f) === count(r, g); }));
+      } else {
+        out.push(law('only' + f + g, 2, 'One colour and one shape belong together.',
+          (f < 3 ? 'Every ' + word(f) + ' tile is ' + a(word(g)) : 'Every ' + word(f) + ' is ' + word(g)) + ' (no ' + many(f) + ' is fine too)',
+          function (r) { return r.every(function (t) { return !is(t, f) || is(t, g); }); }));
+        if (f < g) out.push(law('tile' + f + g, 2, 'One particular tile matters.', 'At least one tile is ' + a(word(f)) + ' ' + word(g), function (r) {
+          return r.indexOf(f * 3 + g - 3) >= 0;
+        }));
+      }
+      if (f < g) out.push(law('next' + f + g, same ? k : 2, BESIDE, capital(one(f)) + ' is next to ' + one(g), function (r) {
+        return neighbours(r, function (x, y) { return (is(x, f) && is(y, g)) || (is(x, g) && is(y, f)); });
+      }));
+    })(i, j);
+    return out;
+  }
+
+  function lower(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
+
+  /** One part about colour and one about shape, so that both can be found separately. */
+  function hard() {
+    var parts = simple(4), out = [];
+    measure(parts, 4);
+    parts.forEach(function (p) {
+      parts.forEach(function (q) {
+        if (p.kind !== 0 || q.kind !== 1) return;
+        var and = p.share * q.share; // colour and shape never affect each other
+        out.push(
+          law(p.id + '&' + q.id, 2, 'It has a colour part and a shape part. Both must be true.', p.text + ', and ' + lower(q.text), function (r) { return p.test(r) && q.test(r); }),
+          law(p.id + '|' + q.id, 2, 'It has a colour part and a shape part. Either one is enough.', p.text + ', or ' + lower(q.text) + ' (or both)', function (r) { return p.test(r) || q.test(r); }));
+        out[out.length - 2].share = and;
+        out[out.length - 1].share = p.share + q.share - and;
+      });
+    });
+    return out;
+  }
+
+  /** Every row of n tiles. */
+  function rows(n) {
+    var out = [[]];
+    for (var i = 0; i < n; i++) {
+      out = out.reduce(function (list, r) {
+        for (var t = 0; t < 9; t++) list.push(r.concat(t));
+        return list;
+      }, []);
+    }
+    return out;
+  }
+
+  /** Works out which part of all rows each rule accepts, where it isn't known yet. */
+  function measure(list, n) {
+    var all = rows(n);
+    list.forEach(function (l) {
+      if (l.share === undefined) l.share = all.filter(l.test).length / all.length;
+    });
+    return list;
+  }
+
+  var made = {};
+  /** The rules of a level, leaving out those that accept nearly everything or nearly nothing. */
+  function laws(level) {
+    if (!made[level]) {
+      made[level] = measure({ easy: easy, medium: medium, hard: hard }[level](), LEVELS[level].n)
+        .filter(function (l) { return l.share >= 0.15 && l.share <= 0.8; });
+    }
+    return made[level];
+  }
+  function find(level, id) {
+    return laws(level).filter(function (l) { return l.id === id; })[0] || null;
+  }
+
+  function hintFor(l) {
+    if (l.kind === 2) return l.hint;
+    return 'Only ' + KIND[l.kind] + ' matters. ' + l.hint;
+  }
+
+  function pick(list, rnd) { return list[Math.floor(rnd() * list.length)]; }
+  function randomRow(n, rnd) {
+    var r = [];
+    while (r.length < n) r.push(Math.floor(rnd() * 9));
+    return r;
+  }
+  function key(row) { return row.join(''); }
+
+  /** A new rule, not one of those played recently. */
+  function choose(level, recent, rnd) {
+    var fresh = laws(level).filter(function (l) { return recent.indexOf(l.id) < 0; });
+    return pick(fresh.length ? fresh : laws(level), rnd || Math.random);
+  }
+
+  /** Up to `count` different rows that the rule accepts (or rejects), none of them in `skip`. */
+  function sample(l, n, accepted, count, skip, rnd) {
+    var out = [], used = {};
+    skip.forEach(function (r) { used[key(r)] = 1; });
+    for (var i = 0; i < 20000 && out.length < count; i++) {
+      var r = randomRow(n, rnd);
+      if (used[key(r)] || l.test(r) !== accepted) continue;
+      used[key(r)] = 1;
+      out.push(r);
+    }
+    return out;
+  }
+
+  /** The rows shown at the start: as many accepted as rejected. */
+  function starters(level, l, rnd) {
+    var lv = LEVELS[level];
+    rnd = rnd || Math.random;
+    return sample(l, lv.n, true, lv.start, [], rnd).concat(sample(l, lv.n, false, lv.start, [], rnd));
+  }
+
+  /**
+   * The rows of the final test. Each is picked to tell the secret rule from the
+   * other rules that also fit everything seen so far, so that a nearly right
+   * idea does not pass by luck.
+   */
+  function questions(level, l, seen, rnd) {
+    rnd = rnd || Math.random;
+    var n = LEVELS[level].n;
+    var rivals = laws(level).filter(function (o) {
+      return o !== l && seen.every(function (r) { return o.test(r) === l.test(r); });
+    });
+    var yes = 2 + Math.floor(rnd() * 3), out = [];
+    var pools = [sample(l, n, false, 120, seen, rnd), sample(l, n, true, 120, seen, rnd)];
+    var sides = [];
+    for (var i = 0; i < QUESTIONS; i++) sides.splice(Math.floor(rnd() * (i + 1)), 0, i < yes);
+    sides.forEach(function (side) {
+      var pool = pools[side ? 1 : 0], best = 0, most = -1;
+      pool.forEach(function (r, at) {
+        var ruled = 0;
+        for (var j = 0; j < rivals.length; j++) if (rivals[j].test(r) !== side) ruled++;
+        if (ruled > most) { most = ruled; best = at; }
+      });
+      var row = pool.splice(best, 1)[0];
+      rivals = rivals.filter(function (o) { return o.test(row) === side; });
+      out.push(row);
+    });
+    return out;
+  }
+
+  var api = {
+    LEVELS: LEVELS, QUESTIONS: QUESTIONS, tileName: tileName, laws: laws, find: find, hintFor: hintFor,
+    choose: choose, starters: starters, questions: questions, rows: rows
+  };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RuleBreaker = api;
+})(this);
+</script>
+<script>
+(function () {
+  'use strict';
+  var RB = window.RuleBreaker;
+  var LEVELS = RB.LEVELS;
+  var SAVE = 'rulebreaker.game';
+  var BEST = 'rulebreaker.best';
+  var RECENT = 'rulebreaker.recent';
+
+  function $(id) { return document.getElementById(id); }
+
+  // Storage can be missing or full (private browsing, strict settings). The
+  // game still has to work, it just won't be remembered.
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  }
+  function store(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* not saved */ }
+  }
+  function tries(n) { return n + (n === 1 ? ' try' : ' tries'); }
+
+  // ------------------------------------------------------------- Drawing
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var FILL = ['#ff8f2b', '#5aa9f5', '#f4f1ea'];
+  var SHAPE = ['M50 22a28 28 0 1 0 .1 0z', 'M25 25h50v50H25z', 'M50 20l32 56H18z'];
+
+  function picture(t) {
+    var svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', SHAPE[t % 3]);
+    p.setAttribute('fill', FILL[Math.floor(t / 3)]);
+    svg.appendChild(p);
+    return svg;
+  }
+  function make(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    if (tag === 'button') e.type = 'button';
+    return e;
+  }
+  function names(row) { return row.map(RB.tileName).join(', '); }
+  /** A row of small tiles, as a button or as plain pictures. */
+  function rowOf(row, tag) {
+    var e = make(tag, 'set');
+    if (tag === 'button') e.setAttribute('aria-label', names(row));
+    else { e.setAttribute('role', 'img'); e.setAttribute('aria-label', names(row)); }
+    row.forEach(function (t) {
+      var s = make('span', 'tile');
+      s.appendChild(picture(t));
+      e.appendChild(s);
+    });
+    return e;
+  }
+
+  /** The two lists, newest row first. items: { row, ok, ring } */
+  function drawEvidence(el, items, onPick) {
+    el.replaceChildren.apply(el, [true, false].map(function (ok) {
+      var side = make('div', 'side ' + (ok ? 'yes' : 'no')), list = make('div', 'list');
+      side.append(make('h3', '', ok ? '✓ Accepted' : '✗ Rejected'), list);
+      items.forEach(function (it) {
+        if (it.ok !== ok) return;
+        var r = rowOf(it.row, onPick ? 'button' : 'div');
+        if (it.ring) r.classList.add('new');
+        if (onPick) r.addEventListener('click', function () { onPick(it.row); });
+        list.prepend(r);
+      });
+      return side;
+    }));
+  }
+
+  // ---------------------------------------------------------------- Game
+
+  /**
+   * seen: the rows whose answer is known, oldest first, each { r, k } where k is
+   * 'start' (given), 'try' (tried by the player) or 'test' (a mistake in the final test).
+   */
+  var game = null;
+  var law = null;
+  var ring = ''; // the row ringed in the lists
+
+  function key(row) { return row.join(''); }
+  function isRow(r, n, low) {
+    return Array.isArray(r) && r.length === n && r.every(function (t) { return Number.isInteger(t) && t >= low && t < 9; });
+  }
+  /** A saved game may be damaged or from another version: use it only if sound. */
+  function validGame(g) {
+    if (!g || typeof g !== 'object' || g.v !== 1) return false;
+    if (!Object.prototype.hasOwnProperty.call(LEVELS, g.level)) return false;
+    var n = LEVELS[g.level].n, used = {};
+    return !!RB.find(g.level, g.law) &&
+      Array.isArray(g.seen) && g.seen.every(function (s) {
+        if (!s || !isRow(s.r, n, 0) || ['start', 'try', 'test'].indexOf(s.k) < 0 || used[key(s.r)]) return false;
+        return (used[key(s.r)] = true);
+      }) &&
+      isRow(g.row, n, -1) && Number.isInteger(g.at) && g.at >= 0 && g.at < n &&
+      typeof g.hint === 'boolean' && Number.isInteger(g.mistakes) && g.mistakes >= 0 &&
+      ['playing', 'testing', 'won', 'lost'].indexOf(g.state) >= 0 &&
+      (g.quiz === null ? g.state !== 'testing' : !!g.quiz && Array.isArray(g.quiz.rows) && g.quiz.rows.length === RB.QUESTIONS &&
+        g.quiz.rows.every(function (r) { return isRow(r, n, 0); }) &&
+        Array.isArray(g.quiz.answers) && g.quiz.answers.length === RB.QUESTIONS &&
+        g.quiz.answers.every(function (a) { return a === null || typeof a === 'boolean'; }));
+  }
+
+  function count() { return game.seen.filter(function (s) { return s.k === 'try'; }).length; }
+
+  function newGame(level) {
+    var recent = load(RECENT);
+    if (!Array.isArray(recent)) recent = [];
+    law = RB.choose(level, recent);
+    store(RECENT, recent.concat(law.id).slice(-20));
+    game = {
+      v: 1, level: level, law: law.id, row: LEVELS[level].n === 3 ? [-1, -1, -1] : [-1, -1, -1, -1], at: 0,
+      seen: RB.starters(level, law).map(function (r) { return { r: r, k: 'start' }; }),
+      hint: false, mistakes: 0, state: 'playing', quiz: null
+    };
+    ring = '';
+    view('game');
+    render('Tap tiles to fill your row, then tap Try it.');
+  }
+
+  /** Switches between the home page and the game. */
+  function view(name) {
+    $('home').hidden = name !== 'home';
+    $('app').hidden = name !== 'game';
+    window.scrollTo(0, 0);
+  }
+
+  function render(message, tone) {
+    var testing = game.state === 'testing', over = game.state === 'won' || game.state === 'lost';
+    $('main').classList.toggle('testing', testing);
+    $('tools').hidden = testing || over;
+    $('quiz').hidden = !testing;
+    $('end').hidden = !over;
+    drawEvidence($('evidence'), game.seen.map(function (s) {
+      return { row: s.r, ok: law.test(s.r), ring: key(s.r) === ring };
+    }), game.state === 'playing' ? reuse : null);
+
+    var counts = [['Tries', count()]];
+    if (game.mistakes) counts.push(['Failed tests', game.mistakes]);
+    if (game.hint) counts.push(['Hint', 'used']);
+    $('counts').replaceChildren.apply($('counts'), counts.map(function (c) {
+      var s = make('span'), b = make('b', '', String(c[1]));
+      s.append(c[0] + ': ', b);
+      return s;
+    }));
+    if (message) {
+      $('status').textContent = message;
+      $('status').className = tone || '';
+    }
+    if (testing) renderQuiz();
+    else if (over) $('rule-text').textContent = law.text + '.';
+    else renderBench();
+    store(SAVE, game);
+  }
+
+  function renderBench() {
+    var slots = $('slots');
+    if (slots.children.length !== game.row.length) {
+      // Kept between moves, so that the keyboard doesn't lose its place.
+      slots.replaceChildren.apply(slots, game.row.map(function (t, i) {
+        var b = make('button');
+        b.dataset.slot = i;
+        b.addEventListener('click', function () {
+          game.at = i;
+          render('Now tap the tile to put there.');
+        });
+        return b;
+      }));
+    }
+    game.row.forEach(function (t, i) {
+      var b = slots.children[i];
+      b.className = (t >= 0 ? 'full' : '') + (i === game.at ? ' at' : '');
+      b.replaceChildren.apply(b, t >= 0 ? [picture(t)] : []);
+      b.setAttribute('aria-label', 'Place ' + (i + 1) + ', ' + (t >= 0 ? RB.tileName(t) : 'empty'));
+      b.setAttribute('aria-pressed', String(i === game.at));
+    });
+    $('try').disabled = game.row.indexOf(-1) >= 0;
+    $('hint').textContent = game.hint ? 'Show hint' : 'Hint';
+  }
+
+  function reuse(row) {
+    game.row = row.slice();
+    game.at = 0;
+    render('Copied to your row. Tap a place in it, then a tile, to change one thing.');
+  }
+
+  function onPalette(t) {
+    game.row[game.at] = t;
+    game.at = (game.at + 1) % game.row.length;
+    var known = game.seen.some(function (s) { return key(s.r) === key(game.row); });
+    render(game.row.indexOf(-1) >= 0 ? 'Fill every place in your row.' :
+      known ? 'You already know the answer for this row. Change a tile.' : 'Tap Try it, or change any tile first.');
+  }
+
+  function onTry() {
+    if (game.state !== 'playing' || game.row.indexOf(-1) >= 0) return;
+    var row = game.row.slice(), ok = law.test(row);
+    var known = game.seen.some(function (s) { return key(s.r) === key(row); });
+    ring = key(row);
+    if (!known) {
+      game.seen.push({ r: row, k: 'try' });
+      game.quiz = null;
+    }
+    game.at = 0;
+    render((ok ? '✓ Accepted.' : '✗ Rejected.') + (known ? ' You had this row already, so it is not counted.' : ''), ok ? 'yes' : 'no');
+    document.querySelectorAll('#evidence .list').forEach(function (l) {
+      var r = l.querySelector('.new');
+      if (r) l.scrollTop = r.offsetTop - l.offsetTop - 4;
+    });
+  }
+
+  function onHint() {
+    game.hint = true;
+    render(RB.hintFor(law));
+  }
+
+  // ----------------------------------------------------------- Final test
+
+  function onKnow() {
+    if (!game.quiz) {
+      var rows = RB.questions(game.level, law, game.seen.map(function (s) { return s.r; }));
+      game.quiz = { rows: rows, answers: rows.map(function () { return null; }) };
+    }
+    game.state = 'testing';
+    ring = '';
+    render('Prove it: would each of these rows be accepted?');
+    window.scrollTo(0, 0);
+  }
+
+  function renderQuiz() {
+    var q = game.quiz, box = $('questions');
+    box.replaceChildren.apply(box, q.rows.map(function (row, i) {
+      var line = make('div', 'question');
+      line.setAttribute('role', 'group');
+      line.setAttribute('aria-label', 'Row ' + (i + 1));
+      line.appendChild(rowOf(row, 'div'));
+      [true, false].forEach(function (say) {
+        var b = make('button', say ? 'say-yes' : 'say-no', say ? '✓ Yes' : '✗ No');
+        b.setAttribute('aria-pressed', String(q.answers[i] === say));
+        b.addEventListener('click', function () {
+          q.answers[i] = say;
+          line.querySelectorAll('button').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+          ready();
+          store(SAVE, game);
+        });
+        line.appendChild(b);
+      });
+      return line;
+    }));
+    ready();
+  }
+  function ready() { $('quiz-check').disabled = game.quiz.answers.indexOf(null) >= 0; }
+
+  function onCheck() {
+    var q = game.quiz;
+    if (game.state !== 'testing' || q.answers.indexOf(null) >= 0) return;
+    var wrong = q.rows.filter(function (r, i) { return law.test(r) !== q.answers[i]; });
+    if (!wrong.length) { finish('won'); return; }
+    var row = wrong[0], ok = law.test(row);
+    game.mistakes++;
+    game.seen.push({ r: row, k: 'test' });
+    game.row = row.slice();
+    game.at = 0;
+    game.quiz = null;
+    game.state = 'playing';
+    ring = key(row);
+    render('Not yet: ' + (RB.QUESTIONS - wrong.length) + ' of ' + RB.QUESTIONS + ' right. The ringed row is really ' + (ok ? 'accepted.' : 'rejected.'));
+  }
+
+  function finish(state) {
+    game.state = state;
+    game.quiz = null;
+    ring = '';
+    if (state === 'lost') { render('Now see how it fits the rows you tried.'); return; }
+    var n = count(), text = 'You cracked it in ' + tries(n) + '!';
+    if (!game.mistakes && !game.hint) {
+      var best = bests();
+      if (!(best[game.level] <= n)) {
+        best[game.level] = n;
+        store(BEST, best);
+        text += ' That is your best on ' + LEVELS[game.level].name + '.';
+      }
+    }
+    render(text, 'yes');
+  }
+
+  function bests() {
+    var best = load(BEST);
+    return best && typeof best === 'object' && !Array.isArray(best) ? best : {};
+  }
+
+  // ------------------------------------------------------------- Tutorial
+
+  // The rule in every step is "at least one tile is orange".
+  var A = [0, 4, 5], B = [3, 4, 5];
+  var HELP = [
+    { title: 'A secret rule', seen: [], row: A, button: 'Try it',
+      text: 'Every game has a secret rule. It accepts some rows of tiles and rejects the others. Tap Try it to see what it says about this row.',
+      done: 'Accepted! Something about this row follows the rule. Every row you try is kept in one of these two lists.' },
+    { title: 'Change one thing', seen: [A], row: A, glow: 0,
+      text: 'The best way to learn is to change one thing. Tap the glowing circle to make it blue and try again.',
+      done: 'Rejected! Only the colour changed, so the orange must matter.' },
+    { title: 'Use what you see', seen: [A, B, [7, 1, 3], [6, 7, 5]], choices: [[8, 8, 1], [6, 3, 7]],
+      text: 'Which of the two rows at the bottom will be accepted? Look for what the accepted rows share and the rejected rows lack. Tap it.',
+      wrong: 'Not that one. Both accepted rows have an orange tile, and no rejected row has one. Try the other.',
+      done: 'Yes! The rule here is: at least one tile is orange.' },
+    { title: 'Prove it', seen: [A, B, [7, 1, 3], [6, 7, 5]], row: [2, 6, 0], answer: true,
+      text: 'Once you tap "I know the rule", you get six new rows and say if each is accepted. Would this one be?',
+      wrong: 'Look again: the rule is "at least one tile is orange", and this row has two.',
+      done: 'Right! Get all six right to win. If you slip, you see one mistake and play on. Fewer tries is better.' }
+  ];
+  var helpAt = 0;
+
+  function showHelp(i) {
+    helpAt = i;
+    var h = HELP[i], play = $('help-play');
+    $('help-back').disabled = i === 0;
+    $('help-step').textContent = (i + 1) + ' of ' + HELP.length;
+    $('help-topic').textContent = h.title;
+    $('help-text').textContent = h.text;
+    $('help-next').textContent = i < HELP.length - 1 ? 'Next' : $('home').hidden ? 'Back to the game' : inProgress() ? 'Done' : 'Play an easy game';
+
+    function paint(rows, last) {
+      drawEvidence($('help-evidence'), rows.map(function (r) {
+        return { row: r, ok: r.some(function (t) { return t < 3; }), ring: r === last };
+      }));
+    }
+    function done(row) {
+      $('help-text').textContent = h.done;
+      play.replaceChildren();
+      paint(h.seen.concat([row]), row);
+    }
+    function button(text, right, cls) {
+      var b = make('button', cls, text);
+      b.addEventListener('click', function () { if (right) done(h.row); else $('help-text').textContent = h.wrong; });
+      return b;
+    }
+    paint(h.seen);
+    if (h.choices) {
+      play.replaceChildren.apply(play, h.choices.map(function (row, at) {
+        var b = rowOf(row, 'button');
+        b.addEventListener('click', function () {
+          if (at === 0) done(row); else $('help-text').textContent = h.wrong;
+        });
+        return b;
+      }));
+      return;
+    }
+    var row = rowOf(h.row, 'div');
+    play.replaceChildren(row);
+    if (h.button) play.append(button(h.button, true, 'primary glow'));
+    if (h.answer) row.classList.add('own');
+    if (h.answer) play.append(button('✓ Yes', true), button('✗ No', false));
+    if (h.glow !== undefined) {
+      var b = make('button', 'tile glow');
+      b.setAttribute('aria-label', 'Change the orange circle to blue');
+      b.append(picture(h.row[h.glow]));
+      b.addEventListener('click', function () { done(B); });
+      row.removeAttribute('role');
+      row.removeAttribute('aria-label');
+      row.replaceChild(b, row.children[h.glow]);
+    }
+  }
+
+  // ------------------------------------------------------- Home and dialogs
+
+  function openDialog(d) {
+    if (d.open) return;
+    d.showModal();
+    // Otherwise the browser outlines the first button, which looks like a hint.
+    d.tabIndex = -1;
+    d.focus();
+  }
+
+  function inProgress() {
+    return !!game && (game.state === 'testing' ||
+      (game.state === 'playing' && (count() > 0 || game.mistakes > 0 || game.hint || game.row.some(function (t) { return t >= 0; }))));
+  }
+
+  function goHome() {
+    var best = bests(), going = inProgress();
+    $('continue').hidden = !going;
+    if (going) $('continue').textContent = 'Continue your ' + LEVELS[game.level].name.toLowerCase() + ' game';
+    $('home-help').classList.toggle('primary', !going && !Object.keys(best).length);
+    $('new-note').textContent = going ? 'This replaces the game you are playing.' : '';
+    $('levels').replaceChildren.apply($('levels'), Object.keys(LEVELS).map(function (k) {
+      var b = make('button');
+      b.dataset.level = k;
+      b.append(make('b', '', LEVELS[k].name), make('small', '', LEVELS[k].info +
+        (Number.isInteger(best[k]) ? '. Best: ' + tries(best[k]) : '')));
+      b.addEventListener('click', function () { newGame(k); });
+      return b;
+    }));
+    view('home');
+  }
+
+  function openHelp() { showHelp(0); openDialog($('dlg-help')); }
+
+  for (var t = 0; t < 9; t++) (function (t) {
+    var b = make('button');
+    b.dataset.tile = t;
+    b.setAttribute('aria-label', RB.tileName(t));
+    b.appendChild(picture(t));
+    b.addEventListener('click', function () { onPalette(t); });
+    $('palette').appendChild(b);
+  })(t);
+
+  $('go-home').addEventListener('click', goHome);
+  $('continue').addEventListener('click', function () {
+    view('game');
+    render(game.state === 'testing' ? 'Would each of these rows be accepted?' : 'Your game is where you left it.');
+  });
+  $('again').addEventListener('click', function () { newGame(game.level); });
+  $('try').addEventListener('click', onTry);
+  $('hint').addEventListener('click', onHint);
+  $('know').addEventListener('click', onKnow);
+  $('quiz-back').addEventListener('click', function () {
+    game.state = 'playing';
+    render('Try more rows until you are sure.');
+  });
+  $('quiz-check').addEventListener('click', onCheck);
+  $('giveup').addEventListener('click', function () { openDialog($('dlg-giveup')); });
+  $('giveup-yes').addEventListener('click', function () { $('dlg-giveup').close(); finish('lost'); });
+  $('help').addEventListener('click', openHelp);
+  $('home-help').addEventListener('click', openHelp);
+  $('help-next').addEventListener('click', function () {
+    if (helpAt < HELP.length - 1) { showHelp(helpAt + 1); return; }
+    $('dlg-help').close();
+    if (!$('home').hidden) { if (inProgress()) goHome(); else newGame('easy'); }
+  });
+  $('help-back').addEventListener('click', function () { if (helpAt > 0) showHelp(helpAt - 1); });
+  document.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', function () { b.closest('dialog').close(); });
+  });
+
+  // ---------------------------------------------------------------- Start
+
+  var saved = load(SAVE);
+  if (validGame(saved)) {
+    game = saved;
+    law = RB.find(game.level, game.law);
+  }
+  goHome();
+
+  // Offline use needs a web address; a copy opened as a file is offline already.
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* plays online only */ });
+    });
+  }
+})();
+</script>
+</body>
+</html>

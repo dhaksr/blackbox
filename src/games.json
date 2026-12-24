@@ -2,7 +2,8 @@
   {
     "genre": "Puzzles",
     "games": [
-      { "id": "black-box", "name": "Black Box", "text": "Fire lasers to find the hidden balls", "ready": true }
+      { "id": "black-box", "name": "Black Box", "text": "Fire lasers to find the hidden balls", "ready": true },
+      { "id": "rule-breaker", "name": "Rule Breaker", "text": "Work out the secret rule", "ready": true }
     ]
   },
   {

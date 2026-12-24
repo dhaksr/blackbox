@@ -5,6 +5,7 @@ Small games in the browser, for phones and computers, that work without internet
 | Genre | Game | Rules |
 | --- | --- | --- |
 | Puzzles | Black Box | As in [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/doc/blackbox.html); a separate implementation |
+| Puzzles | Rule Breaker | A secret rule accepts some rows of coloured shapes and rejects others. Try rows, work out the rule, then prove it by sorting six new rows. Easy, medium and hard pick from different sets of rules |
 | Numbers | 2048 | Slide all the tiles; equal numbers join. Four by four, new tiles are 2 (nine in ten) or 4, reach 2048 and go on |
 
 ## Play
