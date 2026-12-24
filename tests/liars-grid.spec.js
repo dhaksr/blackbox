@@ -194,6 +194,8 @@ test('keyboard and right-click', async ({ page, isMobile }) => {
   await page.keyboard.press('Space');
   await expect(cell(page, 6)).toHaveClass(/liar/);
   await expect(page.locator('#board .near')).toHaveCount(8);
+  await cell(page, 11).hover(); // a mouse on a covered square changes nothing
+  await expect(page.locator('#board .near')).toHaveCount(8);
   await cell(page, 7).click({ button: 'right' });
   await expect(cell(page, 7).locator('.flag')).toBeVisible();
 });

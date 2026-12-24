@@ -34,14 +34,24 @@
     el.style.setProperty('--n', n);
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', n + ' by ' + n + ' grid');
-    var cells = [], tallies = [], view = null, near = -1, timer = 0;
+    var cells = [], tallies = [], view = null, pointed = -1, focused = -1, timer = 0;
 
-    /** Shows which squares an open number is counting. */
-    function showNear(c) {
-      clearTimeout(timer);
-      near = c;
-      var on = c >= 0 && view.open[c] ? LG.neighbours(n, c) : [];
+    /**
+     * Shows which squares an open number is counting: the one under the mouse
+     * or finger, or else the one the keyboard is on. A mouse left lying on a
+     * covered square must not hide what the keyboard shows.
+     */
+    function showNear() {
+      function isOpen(c) { return c >= 0 && view.open[c] !== undefined; }
+      var c = isOpen(pointed) ? pointed : focused;
+      var on = isOpen(c) ? LG.neighbours(n, c) : [];
       cells.forEach(function (b, i) { b.classList.toggle('near', has(on, i)); });
+    }
+
+    function point(c) {
+      clearTimeout(timer);
+      pointed = c;
+      showNear();
     }
 
     function add(c) {
@@ -54,19 +64,19 @@
       b.addEventListener('click', function () {
         onCell(c, false);
         // Phones have no hover, so a tap lights the squares up for a moment.
-        if (touch) { showNear(c); timer = setTimeout(function () { showNear(-1); }, 2000); }
+        if (touch) { point(c); timer = setTimeout(function () { point(-1); }, 2000); }
       });
       b.addEventListener('contextmenu', function (e) {
         e.preventDefault();
         if (!view.open[c]) onCell(c, true);
       });
-      b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') showNear(c); });
-      b.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') showNear(-1); });
-      b.addEventListener('blur', function () { showNear(-1); });
+      b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') point(c); });
+      b.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') point(-1); });
+      b.addEventListener('blur', function () { focused = -1; showNear(); });
       b.addEventListener('focus', function () {
         cells.forEach(function (o) { o.tabIndex = -1; });
         b.tabIndex = 0;
-        if (b.matches(':focus-visible')) showNear(c);
+        if (b.matches(':focus-visible')) { focused = c; showNear(); }
       });
       b.addEventListener('keydown', function (e) {
         var x = c % n, y = rowOf(n, c);
@@ -147,7 +157,7 @@
         t.title = found ? 'The liar in this row' : 'One number in this row is a liar';
         t.setAttribute('aria-label', 'Row ' + (r + 1) + (found ? ', liar marked: ' + v : ', liar not found yet'));
       });
-      showNear(near);
+      showNear();
     };
   }
 
