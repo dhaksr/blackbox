@@ -38,61 +38,17 @@ async function wd(method, path, body, limit = 60000) {
 }
 const js = (script, ...args) => wd('POST', `/session/${session}/execute/sync`, { script, args });
 const go = (url) => wd('POST', `/session/${session}/url`, { url });
-/**
- * Presses a button as soon as it can be pressed. A simulated iPhone may report a
- * tap done that the page never got: then the next try is a touch at that place.
- */
 async function click(css) {
-  let why = 'disabled', tries = 0;
-  await until('press ' + css, async () => {
-    if (await js('const e = document.querySelector(arguments[0]); return !!e && !!e.disabled', css)) return false;
-    try {
-      const el = Object.values(await wd('POST', `/session/${session}/element`, { using: 'css selector', value: css }))[0];
-      await js(`window.heard = [];
-        if (!window.listening) for (const t of ['touchstart', 'pointerdown', 'click']) {
-          window.listening = true;
-          addEventListener(t, (e) => window.heard.push(t + ' on ' + (e.target.id || e.target.tagName) + ' at ' + Math.round(e.clientX) + ',' + Math.round(e.clientY)), true);
-        }`);
-      if (tries++ % 2 === 0) await wd('POST', `/session/${session}/element/${el}/click`, {});
-      else await touch(css);
-      for (let i = 0; i < 12; i++) {
-        // Nothing to ask means that the tap opened another page.
-        const heard = await js('return window.heard || ["click"]');
-        if (heard.some((h) => h.startsWith('click'))) return true;
-        why = 'the page heard ' + (heard.join(', ') || 'nothing');
-        await sleep(250);
-      }
-      console.log(`tap ${tries} on ${css} was lost, ${why}. ` + await js(`const r = document.querySelector(arguments[0]).getBoundingClientRect();
-        const v = window.visualViewport, on = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return JSON.stringify({ button: [r.left, r.top, r.width, r.height], page: [innerWidth, innerHeight, scrollY], seen: [v.width, v.height, v.scale, v.offsetTop],
-          shown: document.visibilityState, focus: document.hasFocus(), there: on && (on.id || on.tagName) })`, css));
-      return false;
-    } catch (e) { why = e.message; return false; }
-  }).catch((e) => { throw new Error(`${e.message} (${why})`); });
+  const el = await wd('POST', `/session/${session}/element`, { using: 'css selector', value: css });
+  await wd('POST', `/session/${session}/element/${Object.values(el)[0]}/click`, {});
 }
-async function touch(css) {
-  const [x, y] = await js(`const r = document.querySelector(arguments[0]).getBoundingClientRect();
-    return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]`, css);
-  await wd('POST', `/session/${session}/actions`, { actions: [{
-    type: 'pointer', id: 'finger', parameters: { pointerType: which === 'iphone' ? 'touch' : 'mouse' },
-    actions: [{ type: 'pointerMove', duration: 0, x, y }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 80 }, { type: 'pointerUp', button: 0 }]
-  }] });
-}
-const text = (css) => js('return document.querySelector(arguments[0])?.textContent', css);
+const text = (css) => js('return document.querySelector(arguments[0]).textContent', css);
 async function until(what, fn) {
   for (let i = 0; i < 60; i++) {
     if (await fn()) return;
     await sleep(250);
   }
   throw new Error('Timed out: ' + what);
-}
-/** Waits until an element's text is, or for a pattern matches, what it should be. */
-async function shows(css, want) {
-  let got;
-  await until(`${css} shows ${want}`, async () => {
-    got = await text(css);
-    return want instanceof RegExp ? want.test(got) : got === want;
-  }).catch((e) => { throw new Error(`${e.message} (${got})`); });
 }
 function step(name) { console.log('ok - ' + name); }
 
@@ -119,7 +75,7 @@ try {
   assert.equal(await js('return document.getElementById("home").hidden'), false);
   await click('#home-help');
   await click('#help-board [data-laser="1"]');
-  await shows('#help-text', /came out opposite/);
+  assert.match(await text('#help-text'), /came out opposite/);
   await click('#help-close');
   step('home page and tutorial respond');
 
@@ -128,7 +84,7 @@ try {
   await go(URL_);
   await click('#continue');
   await click('#board [data-laser="1"]');
-  await shows('#board [data-laser="1"]', 'H');
+  assert.equal(await text('#board [data-laser="1"]'), 'H');
   step('laser fires');
 
   // Installed first, then in charge of the next page that opens. Safari may leave
@@ -150,19 +106,19 @@ try {
   await click('a[href="black-box.html"]');
   await until('Black Box opens', () => js('return !!document.getElementById("continue")'));
   await click('#continue');
-  await shows('#board [data-laser="1"]', 'H');
+  assert.equal(await text('#board [data-laser="1"]'), 'H');
   step('opens with the server off, game kept');
 
   for (const c of [6, 13, 20]) await click(`#board [data-cell="${c}"]`);
   await click('#check');
-  await shows('#status', /Solved with 1 laser!/);
+  assert.match(await text('#status'), /Solved with 1 laser!/);
   step('solved offline');
 
   await click('#go-home');
   await click('[data-level="hard"]');
-  await until('hard board', async () => await js('return document.querySelectorAll("#board .cell").length') === 100);
   const over = await js('return document.documentElement.scrollWidth - innerWidth');
   assert.ok(over <= 0, 'hard board fits the width');
+  assert.equal(await js('return document.querySelectorAll("#board .cell").length'), 100);
   step('hard board fits');
 
   await go(HOME + '2048.html');
@@ -181,12 +137,11 @@ try {
   await until('2048 swipe', async () => (await text('#score')) === '4');
   assert.equal(await js('return JSON.parse(localStorage.getItem("2048.game")).board[3]'), 4);
   await go(HOME + '2048.html');
-  await shows('#score', '4');
+  assert.equal(await text('#score'), '4');
   step('2048 opens, swipes and keeps its game with the server off');
 
   await go(HOME + 'jelly-fleet.html');
   await click('[data-level="easy"]');
-  await until('the sky opens', () => js('return !document.getElementById("app").hidden'));
   const [fx, fy] = await js(`const r = document.getElementById('field').getBoundingClientRect();
     return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height * .8)]`);
   await wd('POST', `/session/${session}/actions`, { actions: [{
@@ -196,9 +151,9 @@ try {
       { type: 'pointerMove', duration: 200, x: fx + 12, y: fy }, { type: 'pause', duration: 5000 }, { type: 'pointerUp', button: 0 }
     ]
   }] });
-  await shows('#score', /[1-9]/); // holding the pointer pops jellies
+  assert.ok(Number(await text('#score')) > 0, 'holding the pointer pops jellies');
   await click('#pause');
-  await shows('#end-title', 'Paused');
+  assert.equal(await text('#end-title'), 'Paused');
   step('Jelly Fleet opens, fires and pauses with the server off');
 } catch (e) {
   console.error(e);
