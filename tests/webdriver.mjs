@@ -139,6 +139,15 @@ try {
   await go(HOME + '2048.html');
   assert.equal(await text('#score'), '4');
   step('2048 opens, swipes and keeps its game with the server off');
+
+  await go(HOME + 'liars-grid.html');
+  await click('[data-level="hard"]');
+  await click('#hint');
+  assert.match(await text('#status'), /Look only at the numbers in row/);
+  await go(HOME + 'liars-grid.html');
+  await click('#continue');
+  assert.match(await text('#counts'), /Hints: 1/);
+  step("Liar's Grid opens, gives a hint and keeps its game with the server off");
 } catch (e) {
   console.error(e);
   process.exitCode = 1;
