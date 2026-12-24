@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Black Box</title>
+<meta name="description" content="Find the hidden balls by firing lasers into the box. Works offline.">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Black Box">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3efe6; --card: #fffdf8; --ink: #22242a; --soft: #5d5f66; --line: #cbc4b4;
+  --accent: #1f5f8b; --accent-ink: #fff;
+  --rail: #e4ddcd; --arrow: #8a806a;
+  --cell: #24272f; --cell-line: #3d424e; --mark: #9aa1b0;
+  --ball: #ffb52e; --good: #4cc38a; --bad: #ff7a6b; --beam: #ffe08a;
+  --hit: #b3261e; --reflect: #6a3fa0; --pair: #1f5f8b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191b20; --card: #23262d; --ink: #f0ede6; --soft: #b0b2ba; --line: #454954;
+    --accent: #8cc8f0; --accent-ink: #10212e;
+    --rail: #2c3038; --arrow: #8d93a1;
+    --cell: #0e0f12; --cell-line: #363a44;
+    --hit: #c93a31; --reflect: #7d51b5; --pair: #2a6f9f;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#app { max-width: 1000px; margin: 0 auto; padding: 8px; }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+h1 { font-size: 1.25rem; margin: 0 auto 0 0; white-space: nowrap; }
+h2 { font-size: 1.25rem; margin: 0 0 8px; }
+p { margin: 0; }
+
+button {
+  font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; min-height: 44px; padding: 6px 14px; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Board: (n + 2) squares each way, the outer ring being the lasers. */
+.board {
+  --size: max(260px, min(100vw - 16px, 100vh - 280px, 640px));
+  --u: calc(var(--size) / (var(--n) + 2));
+  position: relative; display: grid; width: var(--size); height: var(--size); margin: 0 auto;
+  grid-template-columns: repeat(calc(var(--n) + 2), 1fr);
+  grid-template-rows: repeat(calc(var(--n) + 2), 1fr);
+}
+@supports (height: 100dvh) {
+  .board { --size: max(260px, min(100vw - 16px, 100dvh - 280px, 640px)); }
+}
+.board button {
+  position: relative; min-width: 0; min-height: 0; padding: 0; border-radius: 0; border: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: calc(var(--u) * .46); font-weight: 700; line-height: 1;
+}
+.board button:focus-visible { outline-offset: -3px; z-index: 2; }
+.laser { background: none; }
+.laser::before {
+  content: ""; position: absolute; inset: 7%; border-radius: 22%; background: var(--rail);
+}
+.laser span { position: relative; }
+.laser .arrow {
+  width: 0; height: 0; border: calc(var(--u) * .15) solid transparent; border-top-color: var(--arrow);
+  border-bottom-width: 0;
+}
+.laser[data-side="1"] .arrow { transform: rotate(90deg); }
+.laser[data-side="2"] .arrow { transform: rotate(180deg); }
+.laser[data-side="3"] .arrow { transform: rotate(270deg); }
+.laser.hit, .laser.reflect, .laser.exit { color: #fff; }
+.laser.hit::before { background: var(--hit); }
+.laser.reflect::before { background: var(--reflect); }
+.laser.exit::before { background: var(--pair); }
+.laser.selected::before { box-shadow: 0 0 0 3px var(--ball); }
+.laser.flagged::before { box-shadow: 0 0 0 3px var(--bad); }
+.laser.glow::before { box-shadow: 0 0 0 3px var(--ball); animation: glow 1.2s ease-in-out infinite alternate; }
+@keyframes glow { from { box-shadow: 0 0 0 1px var(--ball); } to { box-shadow: 0 0 0 5px var(--ball); } }
+.cell { background: var(--cell); color: var(--mark); box-shadow: inset 0 0 0 .5px var(--cell-line); }
+.cell.glow { box-shadow: inset 0 0 0 2px var(--ball); }
+.cell .ball { width: 62%; height: 62%; border-radius: 50%; background: var(--ball); }
+.cell.right .ball { background: var(--good); }
+.cell.wrong .ball { background: none; border: 2px solid var(--bad); color: var(--bad); display: flex; align-items: center; justify-content: center; }
+.cell.missed .ball { background: none; border: 3px dashed var(--ball); }
+.board svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.board polyline { fill: none; stroke: var(--beam); stroke-width: .09; stroke-linejoin: round; stroke-linecap: round; }
+@media (hover: hover) {
+  button:not(:disabled):hover { filter: brightness(1.08); }
+}
+
+#panel { max-width: 640px; margin: 8px auto 0; }
+#counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; color: var(--soft); font-size: .95rem; }
+#counts b { color: var(--ink); }
+#status { min-height: 2.8em; margin: 4px 0 8px; text-align: center; display: flex; align-items: center; justify-content: center; }
+#modes, #actions, .row { display: flex; gap: 8px; }
+#modes button, #actions button, .row button { flex: 1; }
+#actions { margin-top: 8px; }
+#modes button { display: flex; align-items: center; justify-content: center; gap: 8px; }
+#modes [aria-pressed="true"] { border: 2px solid var(--accent); font-weight: 600; }
+.dot { width: 16px; height: 16px; border-radius: 50%; background: var(--ball); border: 1px solid #0004; }
+#again { width: 100%; }
+
+dialog {
+  border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink);
+  width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 18px;
+}
+dialog::backdrop { background: #000a; }
+dialog p { margin-bottom: 12px; }
+#levels { display: grid; gap: 8px; margin-bottom: 16px; }
+#levels button { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
+#levels small { color: var(--soft); font-size: .9rem; text-align: right; }
+[data-close] { width: 100%; }
+#help-step { color: var(--soft); font-size: .9rem; margin-bottom: 2px; }
+#help-text { min-height: 5.6em; }
+#dlg-help .board { --size: min(280px, 100vw - 90px); margin-bottom: 16px; }
+
+@media (min-width: 860px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  main { display: flex; justify-content: center; align-items: center; gap: 24px; }
+  main .board { --size: max(260px, min(100vw - 320px, 100vh - 80px, 640px)); margin: 0; flex: none; }
+  #panel { flex: 0 1 300px; margin: 0; }
+  #actions, #modes { flex-direction: column; }
+  #modes button, #actions button { flex: none; }
+  #status { min-height: 5.6em; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  #status { min-height: 2.8em; }
+  #actions, #modes { flex-direction: row; }
+  #modes button, #actions button { flex: 1; padding: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .laser.glow::before { animation: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Black Box</h1>
+    <button type="button" id="help">How to play</button>
+    <button type="button" id="new">New game</button>
+  </header>
+  <main>
+    <div id="board" class="board"></div>
+    <section id="panel" aria-label="Game controls">
+      <p id="counts"></p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="tools">
+        <div id="modes" role="group" aria-label="What tapping a square does">
+          <button type="button" id="mode-ball" aria-pressed="true"><span class="dot"></span>Place ball</button>
+          <button type="button" id="mode-mark" aria-pressed="false"><span class="x">✕</span>Mark empty</button>
+        </div>
+        <div id="actions">
+          <button type="button" id="giveup">Give up</button>
+          <button type="button" id="check" class="primary">Check answer</button>
+        </div>
+      </div>
+      <button type="button" id="again" class="primary" hidden>Play again</button>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg-new" aria-labelledby="new-title">
+  <h2 id="new-title">New game</h2>
+  <p id="new-note"></p>
+  <div id="levels"></div>
+  <button type="button" data-close>Cancel</button>
+</dialog>
+
+<dialog id="dlg-giveup" aria-labelledby="giveup-title">
+  <h2 id="giveup-title">Show the answer?</h2>
+  <p>This ends the game and reveals the hidden balls.</p>
+  <div class="row">
+    <button type="button" data-close>Keep playing</button>
+    <button type="button" id="giveup-yes" class="primary">Show answer</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-help" aria-labelledby="help-title">
+  <p id="help-step"></p>
+  <h2 id="help-title"></h2>
+  <p id="help-text" aria-live="polite"></p>
+  <div id="help-board" class="board"></div>
+  <div class="row">
+    <button type="button" data-close id="help-skip">Close</button>
+    <button type="button" id="help-next" class="primary">Next</button>
+  </div>
+</dialog>
+
+<noscript>Black Box needs JavaScript to run.</noscript>
+<script>
+/*
+ * Black Box rules. No page code here, so it can be tested on its own.
+ *
+ * Cells are numbered 0..n*n-1, row by row.
+ * Lasers are numbered 0..4n-1: the top edge left to right, the right edge
+ * top to bottom, the bottom edge left to right, the left edge top to bottom.
+ */
+(function (root) {
+  'use strict';
+
+  // Directions, clockwise: up, right, down, left.
+  var DX = [0, 1, 0, -1];
+  var DY = [-1, 0, 1, 0];
+
+  var LEVELS = {
+    easy: { name: 'Easy', n: 5, balls: 3 },
+    medium: { name: 'Medium', n: 8, balls: 5 },
+    hard: { name: 'Hard', n: 10, balls: 8 }
+  };
+
+  /** Where a laser sits (just outside the grid) and which way it points. */
+  function laserStart(n, laser) {
+    var side = Math.floor(laser / n);
+    var i = laser % n;
+    if (side === 0) return { x: i, y: -1, dir: 2 };
+    if (side === 1) return { x: n, y: i, dir: 3 };
+    if (side === 2) return { x: i, y: n, dir: 0 };
+    return { x: -1, y: i, dir: 1 };
+  }
+
+  /** The laser number at an outside position, or -1 if it is inside. */
+  function laserAt(n, x, y) {
+    if (y < 0) return x;
+    if (x >= n) return n + y;
+    if (y >= n) return 2 * n + x;
+    if (x < 0) return 3 * n + y;
+    return -1;
+  }
+
+  /**
+   * Fire one laser. Returns { type: 'hit' | 'reflect' | 'exit', exit, path }.
+   * exit is the laser number where the beam came out (exit type only).
+   */
+  function fire(n, balls, laser) {
+    var isBall = {};
+    balls.forEach(function (b) { isBall[b] = true; });
+
+    var at = laserStart(n, laser);
+    var x = at.x, y = at.y, dir = at.dir;
+    var path = [{ x: x, y: y }];
+
+    // side: 0 straight ahead, -1 ahead and to the left, 1 ahead and to the right.
+    function ballAhead(side) {
+      var s = (dir + side + 4) % 4;
+      var bx = x + DX[dir] + (side ? DX[s] : 0);
+      var by = y + DY[dir] + (side ? DY[s] : 0);
+      return bx >= 0 && by >= 0 && bx < n && by < n && !!isBall[by * n + bx];
+    }
+    function step() {
+      x += DX[dir];
+      y += DY[dir];
+      path.push({ x: x, y: y });
+    }
+
+    // On the edge, a head-on ball wins over a ball beside the entry point.
+    if (ballAhead(0)) {
+      step();
+      return { type: 'hit', exit: -1, path: path };
+    }
+    if (ballAhead(-1) || ballAhead(1)) {
+      return { type: 'reflect', exit: -1, path: path };
+    }
+    step();
+
+    for (;;) {
+      var out = laserAt(n, x, y);
+      if (out >= 0) {
+        return out === laser
+          ? { type: 'reflect', exit: -1, path: path }
+          : { type: 'exit', exit: out, path: path };
+      }
+      if (ballAhead(0)) {
+        step();
+        return { type: 'hit', exit: -1, path: path };
+      }
+      if (ballAhead(-1)) dir = (dir + 1) % 4;
+      else if (ballAhead(1)) dir = (dir + 3) % 4;
+      else step();
+    }
+  }
+
+  function sameResult(a, b) {
+    return a.type === b.type && a.exit === b.exit;
+  }
+
+  /**
+   * Compare a guess with the hidden balls by laser results, not positions.
+   * Returns { ok: true }, or { ok: false, laser, known } where laser is one
+   * that the guess gets wrong; known means the player had already seen it.
+   */
+  function check(n, balls, guesses, seen, random) {
+    var wrong = [];
+    for (var l = 0; l < 4 * n; l++) {
+      if (!sameResult(fire(n, balls, l), fire(n, guesses, l))) wrong.push(l);
+    }
+    if (!wrong.length) return { ok: true };
+    var known = seen.filter(function (l) { return wrong.indexOf(l) >= 0; });
+    if (known.length) return { ok: false, laser: known[0], known: true };
+    var pick = Math.floor((random || Math.random)() * wrong.length);
+    return { ok: false, laser: wrong[pick], known: false };
+  }
+
+  function randomBalls(n, count, random) {
+    var rnd = random || Math.random;
+    var cells = [];
+    for (var i = 0; i < n * n; i++) cells.push(i);
+    for (var k = 0; k < count; k++) {
+      var j = k + Math.floor(rnd() * (cells.length - k));
+      var t = cells[k]; cells[k] = cells[j]; cells[j] = t;
+    }
+    return cells.slice(0, count).sort(function (a, b) { return a - b; });
+  }
+
+  var api = {
+    LEVELS: LEVELS, laserStart: laserStart, laserAt: laserAt, fire: fire,
+    sameResult: sameResult, check: check, randomBalls: randomBalls
+  };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.BlackBox = api;
+})(this);
+</script>
+<script>
+(function () {
+  'use strict';
+  var BB = window.BlackBox;
+  var LEVELS = BB.LEVELS;
+  var SAVE = 'blackbox.game';
+  var BEST = 'blackbox.best';
+  var SEEN_HELP = 'blackbox.seenHelp';
+  var SIDES = ['top', 'right', 'bottom', 'left'];
+
+  function $(id) { return document.getElementById(id); }
+
+  // Storage can be missing or full (private browsing, strict settings). The
+  // game still has to work, it just won't be remembered.
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  }
+  function store(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* not saved */ }
+  }
+
+  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+  function sideOf(n, laser) { return Math.floor(laser / n); }
+
+  // ---------------------------------------------------------------- Board
+
+  /** Builds the buttons once; update() then only changes what they show. */
+  function createBoard(el, n, onLaser, onCell) {
+    el.textContent = '';
+    el.style.setProperty('--n', n);
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', n + ' by ' + n + ' box');
+    var lasers = [], cells = [], grid = [];
+
+    function add(x, y) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.tabIndex = -1;
+      b.style.gridColumn = x + 2;
+      b.style.gridRow = y + 2;
+      var laser = BB.laserAt(n, x, y);
+      if (laser >= 0) {
+        b.className = 'laser';
+        b.dataset.laser = laser;
+        b.dataset.side = sideOf(n, laser);
+        lasers[laser] = b;
+        b.addEventListener('click', function () { onLaser(laser); });
+      } else {
+        var cell = y * n + x;
+        b.className = 'cell';
+        b.dataset.cell = cell;
+        cells[cell] = b;
+        b.addEventListener('click', function () { onCell(cell, false); });
+        b.addEventListener('contextmenu', function (e) {
+          e.preventDefault();
+          onCell(cell, true);
+        });
+      }
+      grid[(y + 1) * (n + 2) + x + 1] = b;
+      b.addEventListener('focus', function () {
+        grid.forEach(function (g) { g.tabIndex = -1; });
+        b.tabIndex = 0;
+      });
+      b.addEventListener('keydown', function (e) {
+        var d = { ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowLeft: [-1, 0] }[e.key];
+        if (d) {
+          e.preventDefault();
+          var next = grid[(y + 1 + d[1]) * (n + 2) + x + 1 + d[0]];
+          if (next && x + d[0] >= -1 && x + d[0] <= n) next.focus();
+        } else if (e.key === ' ' && laser < 0) {
+          e.preventDefault();
+          if (!e.repeat) onCell(cell, true);
+        }
+      });
+      b.addEventListener('keyup', function (e) {
+        // Stops Space from also counting as a click.
+        if (e.key === ' ' && laser < 0) e.preventDefault();
+      });
+      el.appendChild(b);
+    }
+    for (var y = -1; y <= n; y++) {
+      for (var x = -1; x <= n; x++) {
+        var corner = (x < 0 || x >= n) && (y < 0 || y >= n);
+        if (!corner) add(x, y);
+      }
+    }
+    cells[0].tabIndex = 0;
+
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + (n + 2) + ' ' + (n + 2));
+    svg.setAttribute('aria-hidden', 'true');
+    var line = document.createElementNS(NS, 'polyline');
+    svg.appendChild(line);
+    el.appendChild(svg);
+
+    function fill(b, cls, inner, text) {
+      var s = document.createElement('span');
+      if (inner) s.className = inner;
+      if (text) s.textContent = text;
+      b.className = cls;
+      b.replaceChildren(s);
+    }
+
+    /**
+     * view.results: laser -> { type, label }
+     * view.cells: cell -> 'ball' | 'mark' | 'right' | 'wrong' | 'missed'
+     */
+    return function update(view) {
+      lasers.forEach(function (b, l) {
+        var r = view.results[l];
+        var cls = 'laser' + (r ? ' ' + r.type : '');
+        if ((view.selected || []).indexOf(l) >= 0) cls += ' selected';
+        if (view.flagged === l) cls += ' flagged';
+        if (view.glowLaser === l) cls += ' glow';
+        fill(b, cls, r ? '' : 'arrow', r ? r.label : '');
+        var what = !r ? 'not fired' : r.type === 'hit' ? 'hit a ball' :
+          r.type === 'reflect' ? 'bounced back' : 'pair ' + r.label;
+        b.setAttribute('aria-label', 'Laser ' + SIDES[sideOf(n, l)] + ' ' + (l % n + 1) + ', ' + what);
+      });
+      cells.forEach(function (b, c) {
+        var s = view.cells[c];
+        if (!s) { b.className = 'cell'; b.replaceChildren(); }
+        else if (s === 'mark') fill(b, 'cell mark', '', '✕');
+        else fill(b, 'cell ' + s, 'ball', s === 'wrong' ? '✕' : '');
+        if (view.glowCells) b.classList.add('glow');
+        var name = { ball: 'your ball', mark: 'marked empty', right: 'ball, correct', wrong: 'no ball here', missed: 'hidden ball' }[s] || 'unmarked';
+        b.setAttribute('aria-label', 'Row ' + (Math.floor(c / n) + 1) + ', column ' + (c % n + 1) + ', ' + name);
+      });
+      line.setAttribute('points', (view.path || []).map(function (p) {
+        return (p.x + 1.5) + ',' + (p.y + 1.5);
+      }).join(' '));
+    };
+  }
+
+  /** Turns the fired lasers into what each edge square shows. */
+  function results(n, balls, fired) {
+    var out = {}, pair = 0;
+    fired.forEach(function (l) {
+      var r = BB.fire(n, balls, l);
+      if (r.type === 'exit') {
+        pair++;
+        out[l] = out[r.exit] = { type: 'exit', label: String(pair) };
+      } else {
+        out[l] = { type: r.type, label: r.type === 'hit' ? 'H' : 'R' };
+      }
+    });
+    return out;
+  }
+
+  /**
+   * The path to draw. The ends stop at the border of the box, so that they do
+   * not cover the labels. A beam that never enters is drawn as a short stub.
+   */
+  function drawable(n, laser, r) {
+    function clamp(v) { return Math.max(-0.5, Math.min(n - 0.5, v)); }
+    var pts = r.path.map(function (p) { return { x: clamp(p.x), y: clamp(p.y) }; });
+    if (pts.length === 1) {
+      var step = [[0, -1], [1, 0], [0, 1], [-1, 0]][BB.laserStart(n, laser).dir];
+      pts.push({ x: pts[0].x + step[0] * 0.3, y: pts[0].y + step[1] * 0.3 });
+    }
+    return pts;
+  }
+
+  // ----------------------------------------------------------------- Game
+
+  var game = null;
+  var update = null;
+  var mode = 'ball';
+  var selected = [];
+  var path = null;
+
+  function isIndexList(a, limit) {
+    return Array.isArray(a) && a.every(function (v, i) {
+      return Number.isInteger(v) && v >= 0 && v < limit && a.indexOf(v) === i;
+    });
+  }
+
+  /** A saved game may be damaged or from another version: use it only if sound. */
+  function validGame(g) {
+    if (!g || typeof g !== 'object') return false;
+    var lv = Object.prototype.hasOwnProperty.call(LEVELS, g.level) && LEVELS[g.level];
+    if (!lv || g.v !== 1) return false;
+    var cells = lv.n * lv.n;
+    return isIndexList(g.balls, cells) && g.balls.length === lv.balls &&
+      isIndexList(g.guesses, cells) && g.guesses.length <= lv.balls &&
+      isIndexList(g.marks, cells) && isIndexList(g.fired, 4 * lv.n) &&
+      Number.isInteger(g.revealed) && g.revealed >= 0 && g.revealed <= g.fired.length &&
+      Number.isInteger(g.mistakes) && g.mistakes >= 0 &&
+      ['playing', 'won', 'lost'].indexOf(g.state) >= 0;
+  }
+
+  function show(g) {
+    game = g;
+    selected = [];
+    path = null;
+    setMode('ball');
+    update = createBoard($('board'), LEVELS[g.level].n, onLaser, onCell);
+  }
+
+  function newGame(level) {
+    var lv = LEVELS[level];
+    show({
+      v: 1, level: level, balls: BB.randomBalls(lv.n, lv.balls), guesses: [], marks: [],
+      fired: [], revealed: 0, mistakes: 0, state: 'playing', flagged: -1
+    });
+    render('Tap an arrow to fire a laser into the box.');
+  }
+
+  function shots() { return game.fired.length - game.revealed; }
+
+  function render(message) {
+    var lv = LEVELS[game.level];
+    var over = game.state !== 'playing';
+    var cells = {};
+    if (over) {
+      // A winning layout can differ from the hidden one, and is still right.
+      game.guesses.forEach(function (c) {
+        cells[c] = game.state === 'won' || game.balls.indexOf(c) >= 0 ? 'right' : 'wrong';
+      });
+      game.balls.forEach(function (c) { if (!cells[c]) cells[c] = 'missed'; });
+    } else {
+      game.marks.forEach(function (c) { cells[c] = 'mark'; });
+      game.guesses.forEach(function (c) { cells[c] = 'ball'; });
+    }
+    update({
+      results: results(lv.n, game.balls, game.fired), cells: cells,
+      selected: selected, flagged: game.flagged, path: path
+    });
+
+    var counts = [['Balls', game.guesses.length + ' of ' + lv.balls], ['Lasers', shots()]];
+    if (game.mistakes) counts.push(['Wrong checks', game.mistakes]);
+    $('counts').replaceChildren.apply($('counts'), counts.map(function (c) {
+      var s = document.createElement('span'), b = document.createElement('b');
+      b.textContent = c[1];
+      s.append(c[0] + ': ', b);
+      return s;
+    }));
+    if (message) $('status').textContent = message;
+    $('tools').hidden = over;
+    $('again').hidden = !over;
+    $('check').disabled = game.guesses.length !== lv.balls;
+    store(SAVE, game);
+  }
+
+  function describe(r, laser) {
+    var n = LEVELS[game.level].n;
+    if (r.type === 'hit') return 'H: this laser hit a ball and never came out.';
+    if (r.type === 'reflect') return 'R: this laser came back out where it went in.';
+    var a = sideOf(n, laser), b = sideOf(n, r.exit);
+    if ((a + 2) % 4 === b && laser % n === r.exit % n) return 'This laser came out directly opposite.';
+    return 'This laser went in on the ' + SIDES[a] + ' and came out on the ' + SIDES[b] + '.';
+  }
+
+  function onLaser(laser) {
+    var n = LEVELS[game.level].n;
+    var r = BB.fire(n, game.balls, laser);
+    var known = results(n, game.balls, game.fired);
+    selected = r.type === 'exit' ? [laser, r.exit] : [laser];
+    if (game.state === 'playing') {
+      if (!known[laser]) game.fired.push(laser);
+    } else {
+      path = drawable(n, laser, r);
+    }
+    render(describe(r, laser));
+  }
+
+  function toggle(list, value) {
+    var i = list.indexOf(value);
+    if (i >= 0) list.splice(i, 1); else list.push(value);
+    return i < 0;
+  }
+  function remove(list, value) {
+    var i = list.indexOf(value);
+    if (i >= 0) list.splice(i, 1);
+  }
+
+  function onCell(cell, forceMark) {
+    if (game.state !== 'playing') return;
+    var max = LEVELS[game.level].balls;
+    if (forceMark || mode === 'mark') {
+      if (toggle(game.marks, cell)) remove(game.guesses, cell);
+    } else {
+      if (game.guesses.indexOf(cell) < 0 && game.guesses.length >= max) {
+        render('You have placed all ' + max + ' balls. Tap one to remove it first.');
+        return;
+      }
+      if (toggle(game.guesses, cell)) remove(game.marks, cell);
+    }
+    game.flagged = -1;
+    render(game.guesses.length === max
+      ? 'All ' + max + ' balls are placed. Check your answer when you are ready.'
+      : plural(max - game.guesses.length, 'ball') + ' left to place.');
+  }
+
+  function onCheck() {
+    var lv = LEVELS[game.level];
+    if (game.state !== 'playing' || game.guesses.length !== lv.balls) return;
+    var seen = Object.keys(results(lv.n, game.balls, game.fired)).map(Number);
+    var c = BB.check(lv.n, game.balls, game.guesses, seen);
+    selected = [];
+    if (c.ok) {
+      finish('won');
+      return;
+    }
+    game.mistakes++;
+    game.flagged = c.laser;
+    if (!c.known) {
+      game.fired.push(c.laser);
+      game.revealed++;
+    }
+    render(c.known
+      ? 'Not yet. The laser ringed in red does not fit where your balls are.'
+      : 'Not yet. A new laser, ringed in red, was fired for you. Your balls do not explain it.');
+  }
+
+  function finish(state) {
+    game.state = state;
+    game.flagged = -1;
+    selected = [];
+    var tail = ' Tap any laser to see its path.';
+    if (state === 'lost') { render('Here is the answer. Dashed rings are balls you missed.' + tail); return; }
+    var text = 'Solved with ' + plural(shots(), 'laser') + '!';
+    var exact = game.guesses.every(function (c) { return game.balls.indexOf(c) >= 0; });
+    if (!exact) text += ' Your layout differs from the hidden one but gives the same results, so it counts.';
+    if (!game.mistakes) {
+      var best = load(BEST);
+      if (!best || typeof best !== 'object') best = {};
+      if (!(best[game.level] <= shots())) {
+        best[game.level] = shots();
+        store(BEST, best);
+        text += ' That is your best on ' + LEVELS[game.level].name + '.';
+      }
+    }
+    render(text + tail);
+  }
+
+  function setMode(m) {
+    mode = m;
+    $('mode-ball').setAttribute('aria-pressed', String(m === 'ball'));
+    $('mode-mark').setAttribute('aria-pressed', String(m === 'mark'));
+  }
+
+  // -------------------------------------------------------------- Tutorial
+
+  var HELP = [
+    { title: 'Find the hidden balls', balls: [9], laser: 1,
+      text: 'Balls are hidden in the box. You find them by firing lasers from the edge. Here the ball is shown. Tap the glowing arrow.',
+      done: 'Nothing was in the way, so the laser came out opposite. Both ends show the same number.' },
+    { title: 'A hit', balls: [12], laser: 2,
+      text: 'This laser is aimed straight at a ball. Tap it.',
+      done: 'H means hit. The laser struck the ball and never came out.' },
+    { title: 'A turn', balls: [12], laser: 1,
+      text: 'This laser will pass right beside a ball. Tap it.',
+      done: 'A laser turns away just before it passes a ball. The matching numbers show where it went in and came out.' },
+    { title: 'A bounce', balls: [11, 13], laser: 2,
+      text: 'This laser is aimed between two balls. Tap it.',
+      done: 'R means it came back out where it went in. You also get an R when a ball sits on the edge right next to where you fire.' },
+    { title: 'Your turn', balls: [12], fired: [1, 2, 17], find: true,
+      text: 'One ball is hidden here and three lasers were fired. Tap the square where the ball must be. Clue: one hit came from the top, the other from the left.',
+      done: 'That is it! In a real game, place all the balls and then tap "Check answer".' }
+  ];
+  var helpAt = 0;
+
+  function showHelp(i) {
+    helpAt = i;
+    var h = HELP[i], N = 5, done = false;
+    var fired = h.fired || [];
+    $('help-step').textContent = 'Step ' + (i + 1) + ' of ' + HELP.length;
+    $('help-title').textContent = h.title;
+    $('help-text').textContent = h.text;
+    $('help-next').textContent = i === HELP.length - 1 ? 'Start playing' : 'Next';
+    var draw = createBoard($('help-board'), N, function (l) {
+      if (h.find || l !== h.laser || done) return;
+      done = true;
+      var r = BB.fire(N, h.balls, l);
+      paint([l], drawable(N, l, r));
+      $('help-text').textContent = h.done;
+    }, function (c) {
+      if (!h.find || done) return;
+      if (c === h.balls[0]) {
+        done = true;
+        paint(fired, null, 'right');
+        $('help-text').textContent = h.done;
+      } else {
+        $('help-text').textContent = 'Not there. Follow the two H lasers straight into the box: the ball is where they cross.';
+      }
+    });
+    function paint(shown, beam, ballLook) {
+      var cells = {};
+      if (!h.find || ballLook) h.balls.forEach(function (b) { cells[b] = ballLook || 'ball'; });
+      draw({ results: results(N, h.balls, shown), cells: cells, path: beam, glowLaser: done || h.find ? -1 : h.laser });
+    }
+    paint(fired, null);
+  }
+
+  // -------------------------------------------------------------- Dialogs
+
+  function openDialog(d) { if (!d.open) d.showModal(); }
+
+  function openNew() {
+    var best = load(BEST) || {};
+    $('new-note').textContent = game && game.state === 'playing' && (game.fired.length || game.guesses.length)
+      ? 'This replaces the game you are playing.' : 'Choose a size.';
+    $('levels').replaceChildren.apply($('levels'), Object.keys(LEVELS).map(function (k) {
+      var lv = LEVELS[k], b = document.createElement('button');
+      var name = document.createElement('b'), info = document.createElement('small');
+      b.type = 'button';
+      b.dataset.level = k;
+      name.textContent = lv.name;
+      info.textContent = lv.n + ' × ' + lv.n + ', ' + lv.balls + ' balls' +
+        (Number.isInteger(best[k]) ? '. Best: ' + plural(best[k], 'laser') : '');
+      b.append(name, info);
+      b.addEventListener('click', function () {
+        $('dlg-new').close();
+        newGame(k);
+      });
+      return b;
+    }));
+    openDialog($('dlg-new'));
+  }
+
+  $('new').addEventListener('click', openNew);
+  $('again').addEventListener('click', openNew);
+  $('help').addEventListener('click', function () { showHelp(0); openDialog($('dlg-help')); });
+  $('help-next').addEventListener('click', function () {
+    if (helpAt < HELP.length - 1) showHelp(helpAt + 1); else $('dlg-help').close();
+  });
+  $('dlg-help').addEventListener('close', function () { store(SEEN_HELP, true); });
+  $('mode-ball').addEventListener('click', function () { setMode('ball'); });
+  $('mode-mark').addEventListener('click', function () { setMode('mark'); });
+  $('check').addEventListener('click', onCheck);
+  $('giveup').addEventListener('click', function () { openDialog($('dlg-giveup')); });
+  $('giveup-yes').addEventListener('click', function () { $('dlg-giveup').close(); finish('lost'); });
+  document.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', function () { b.closest('dialog').close(); });
+  });
+
+  // ---------------------------------------------------------------- Start
+
+  var saved = load(SAVE);
+  if (validGame(saved)) {
+    if (!(Number.isInteger(saved.flagged) && saved.flagged < 4 * LEVELS[saved.level].n)) saved.flagged = -1;
+    show(saved);
+    render(saved.state === 'playing' ? 'Welcome back. Your game is where you left it.' : 'This game is finished. Tap any laser to see its path.');
+  } else {
+    newGame('easy');
+  }
+  if (!load(SEEN_HELP)) { showHelp(0); openDialog($('dlg-help')); }
+
+  // Offline use needs a web address; a copy opened as a file is offline already.
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* plays online only */ });
+    });
+  }
+})();
+</script>
+</body>
+</html>

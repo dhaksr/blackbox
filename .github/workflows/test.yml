@@ -1,0 +1,47 @@
+name: Test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browsers:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Chrome and Android, os: ubuntu-latest, install: chromium, projects: "--project=chrome-desktop --project=android-*" }
+          - { name: Firefox, os: ubuntu-latest, install: firefox, projects: "--project=firefox-desktop" }
+          - { name: Windows Edge and Firefox, os: windows-latest, install: firefox, projects: "--project=edge --project=firefox-desktop" }
+          - { name: Safari engine at Mac iPhone and iPad sizes, os: macos-latest, install: webkit, projects: "--project=safari-mac --project=ipad --project=iphone*" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run test:rules
+      - run: npx playwright install --with-deps ${{ matrix.install }}
+      - run: npx playwright test ${{ matrix.projects }}
+  safari:
+    name: Real Safari (${{ matrix.target }})
+    runs-on: macos-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [safari, iphone]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo safaridriver --enable
+      - if: matrix.target == 'iphone'
+        run: |
+          id=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b
+      - run: node tests/webdriver.mjs ${{ matrix.target }}

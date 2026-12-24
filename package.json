@@ -1,0 +1,15 @@
+{
+  "name": "blackbox",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.js",
+    "start": "node tests/server.js",
+    "test:rules": "node --test tests/engine.test.js",
+    "test": "npm run test:rules && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0"
+  }
+}

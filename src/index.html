@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Black Box</title>
+<meta name="description" content="Find the hidden balls by firing lasers into the box. Works offline.">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Black Box">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Black Box</h1>
+    <button type="button" id="help">How to play</button>
+    <button type="button" id="new">New game</button>
+  </header>
+  <main>
+    <div id="board" class="board"></div>
+    <section id="panel" aria-label="Game controls">
+      <p id="counts"></p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="tools">
+        <div id="modes" role="group" aria-label="What tapping a square does">
+          <button type="button" id="mode-ball" aria-pressed="true"><span class="dot"></span>Place ball</button>
+          <button type="button" id="mode-mark" aria-pressed="false"><span class="x">✕</span>Mark empty</button>
+        </div>
+        <div id="actions">
+          <button type="button" id="giveup">Give up</button>
+          <button type="button" id="check" class="primary">Check answer</button>
+        </div>
+      </div>
+      <button type="button" id="again" class="primary" hidden>Play again</button>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg-new" aria-labelledby="new-title">
+  <h2 id="new-title">New game</h2>
+  <p id="new-note"></p>
+  <div id="levels"></div>
+  <button type="button" data-close>Cancel</button>
+</dialog>
+
+<dialog id="dlg-giveup" aria-labelledby="giveup-title">
+  <h2 id="giveup-title">Show the answer?</h2>
+  <p>This ends the game and reveals the hidden balls.</p>
+  <div class="row">
+    <button type="button" data-close>Keep playing</button>
+    <button type="button" id="giveup-yes" class="primary">Show answer</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-help" aria-labelledby="help-title">
+  <p id="help-step"></p>
+  <h2 id="help-title"></h2>
+  <p id="help-text" aria-live="polite"></p>
+  <div id="help-board" class="board"></div>
+  <div class="row">
+    <button type="button" data-close id="help-skip">Close</button>
+    <button type="button" id="help-next" class="primary">Next</button>
+  </div>
+</dialog>
+
+<noscript>Black Box needs JavaScript to run.</noscript>
+<script>/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
