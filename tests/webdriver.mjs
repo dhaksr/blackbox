@@ -1,4 +1,4 @@
-// Plays the game in a real installed browser through its WebDriver, including
+// Plays the games in a real installed browser through its WebDriver, including
 // offline: the web server is shut down and the page must still open.
 //   node tests/webdriver.mjs safari       real Safari, on a Mac
 //   node tests/webdriver.mjs iphone       Safari in the iPhone Simulator, on a Mac
@@ -97,6 +97,25 @@ try {
   assert.ok(over <= 0, 'hard board fits the width');
   assert.equal(await js('return document.querySelectorAll("#board .cell").length'), 100);
   step('hard board fits');
+
+  await go(HOME + '2048.html');
+  await js(`localStorage.setItem('2048.game', JSON.stringify({ v: 1, board: [2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    score: 0, state: 'playing', kept: false, prev: null }))`);
+  await go(HOME + '2048.html');
+  const [x, y] = await js(`const r = document.getElementById('board').getBoundingClientRect();
+    return [Math.round(r.left + r.width / 4), Math.round(r.top + r.height / 2)]`);
+  await wd('POST', `/session/${session}/actions`, { actions: [{
+    type: 'pointer', id: 'finger', parameters: { pointerType: which === 'iphone' ? 'touch' : 'mouse' },
+    actions: [
+      { type: 'pointerMove', duration: 0, x, y }, { type: 'pointerDown', button: 0 },
+      { type: 'pointerMove', duration: 200, x: x + 120, y: y + 10 }, { type: 'pointerUp', button: 0 }
+    ]
+  }] });
+  await until('2048 swipe', async () => (await text('#score')) === '4');
+  assert.equal(await js('return JSON.parse(localStorage.getItem("2048.game")).board[3]'), 4);
+  await go(HOME + '2048.html');
+  assert.equal(await text('#score'), '4');
+  step('2048 opens, swipes and keeps its game with the server off');
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

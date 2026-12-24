@@ -8,7 +8,7 @@
   {
     "genre": "Numbers",
     "games": [
-      { "id": "2048", "name": "2048", "text": "Slide and join the number tiles to reach 2048", "ready": false }
+      { "id": "2048", "name": "2048", "text": "Slide and join the number tiles to reach 2048", "ready": true }
     ]
   },
   { "genre": "Words", "games": [] },

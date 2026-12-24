@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2048</title>
+<meta name="description" content="Slide the tiles. Equal numbers join. Reach 2048. Works offline.">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3efe6; --card: #fffdf8; --ink: #22242a; --soft: #5d5f66; --line: #cbc4b4;
+  --accent: #1f5f8b; --accent-ink: #fff;
+  --board: #24272f; --square: #343842;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191b20; --card: #23262d; --ink: #f0ede6; --soft: #b0b2ba; --line: #454954;
+    --accent: #8cc8f0; --accent-ink: #10212e;
+    --board: #0e0f12; --square: #23262d;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+/* No pull-to-refresh or bounce when a swipe misses the board. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 1000px; margin: 0 auto; padding: 8px; }
+h1 { font-size: 1.25rem; margin: 0; }
+h2 { font-size: 1.5rem; margin: 0; }
+p { margin: 0; }
+
+button, #all-games {
+  font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; min-height: 44px; padding: 6px 14px; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+#all-games { display: flex; align-items: center; white-space: pre; text-decoration: none; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Swipes count anywhere below the header, so the browser must not scroll there. */
+#play {
+  position: relative; padding: 8px; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+#board {
+  --size: max(220px, min(100vw - 16px, 100vh - 236px, 520px));
+  position: relative; width: var(--size); height: var(--size); margin: 0 auto;
+  padding: 1.5%; border-radius: 12px; background: var(--board);
+}
+@supports (height: 100dvh) {
+  #board { --size: max(220px, min(100vw - 16px, 100dvh - 236px, 520px)); }
+}
+#squares, #tiles { position: absolute; inset: calc(var(--size) * .015); }
+/* Tiles come and go: a swipe that began on a removed one would be lost. */
+#tiles { pointer-events: none; }
+#squares { display: grid; grid-template: repeat(4, 1fr) / repeat(4, 1fr); }
+#squares i { margin: 6%; border-radius: 8px; background: var(--square); }
+.tile { position: absolute; left: 0; top: 0; width: 25%; height: 25%; padding: 1.5%; transition: transform .1s ease-in-out; }
+.tile span {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 8px;
+  color: #22242a; background: #fff; font-weight: 700; line-height: 1; font-size: calc(var(--size) * .1);
+}
+.tile.d3 span { font-size: calc(var(--size) * .085); }
+.tile.d4 span { font-size: calc(var(--size) * .068); }
+.tile.d5 span { font-size: calc(var(--size) * .056); }
+.tile.d6 span { font-size: calc(var(--size) * .047); }
+.v2 span { background: #efe6d2; }
+.v4 span { background: #f2d08a; }
+.v8 span { background: #ffb84d; }
+.v16 span { background: #ff9640; }
+.v32 span { background: #ff7d5a; }
+.v64 span { background: #f0718a; }
+.v128 span { background: #c78bea; }
+.v256 span { background: #98a5ff; }
+.v512 span { background: #55b8ec; }
+.v1024 span { background: #45cda9; }
+.v2048 span { background: #ffe45c; box-shadow: 0 0 0 3px #fff; }
+.tile.added span { animation: added .16s ease-out; }
+.tile.joined { z-index: 1; }
+.tile.joined span { animation: joined .16s ease-out; }
+@keyframes added { from { transform: scale(.3); opacity: 0; } }
+@keyframes joined { 50% { transform: scale(1.12); } }
+
+#panel { max-width: 520px; margin: 10px auto 0; }
+#scores { display: flex; align-items: center; gap: 18px; }
+#scores b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+#undo { margin-left: auto; }
+#hint { margin-top: 10px; color: var(--soft); font-size: .95rem; }
+.keys { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .touch { display: none; }
+  .keys { display: inline; }
+  button:not(:disabled):hover, #all-games:hover { filter: brightness(1.08); }
+}
+/* For screen readers and switch controls, where a swipe means something else. */
+#arrows { display: flex; gap: 8px; margin-top: 8px; }
+#arrows button { flex: 1; padding: 6px; }
+#arrows:not(:focus-within), #status {
+  position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+#end {
+  position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(320px, calc(100% - 24px)); padding: 18px; text-align: center;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 6px 30px #0008;
+  animation: end .2s .25s backwards;
+}
+@keyframes end { from { opacity: 0; } }
+#end p { margin: 4px 0 14px; }
+.row { display: flex; gap: 8px; }
+.row button { flex: 1; }
+
+@media (orientation: landscape) and (max-height: 620px) {
+  #play { display: flex; justify-content: center; align-items: center; gap: 24px; }
+  #board { --size: max(200px, min(100vw - 270px, 100vh - 80px, 520px)); margin: 0; flex: none; }
+  #panel { flex: 0 1 230px; margin: 0; }
+  #scores { flex-wrap: wrap; gap: 4px 18px; }
+  #undo { margin: 6px 0 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile { transition: none; }
+  .tile span, #end { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html" id="all-games"><span aria-hidden="true">‹ </span>All games</a>
+  <h1>2048</h1>
+  <button type="button" id="new">New game</button>
+</header>
+<main id="play">
+  <div id="board" role="img">
+    <div id="squares" aria-hidden="true"></div>
+    <div id="tiles" aria-hidden="true"></div>
+  </div>
+  <section id="panel" aria-label="Score and controls">
+    <div id="scores">
+      <p>Score <b id="score">0</b></p>
+      <p>Best <b id="best">0</b></p>
+      <button type="button" id="undo">Undo</button>
+    </div>
+    <p id="hint"><span class="touch">Swipe to slide all the tiles.</span><span class="keys">Press an arrow key to slide all the tiles.</span> Two equal numbers join into one. Try to make 2048.</p>
+    <div id="arrows" role="group" aria-label="Slide the tiles">
+      <button type="button" data-dir="left">Left</button>
+      <button type="button" data-dir="up">Up</button>
+      <button type="button" data-dir="down">Down</button>
+      <button type="button" data-dir="right">Right</button>
+    </div>
+  </section>
+  <div id="end" hidden>
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <div class="row">
+      <button type="button" id="end-back"></button>
+      <button type="button" id="end-new">New game</button>
+    </div>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+</main>
+<noscript>2048 needs JavaScript to run.</noscript>
+<script>
+/* The rules of 2048, with no page code. A board is 16 numbers, row by row, 0 being empty. */
+(function (root) {
+  'use strict';
+  var N = 4;
+  // For each direction, the squares of each line, starting from the wall the tiles slide to.
+  var LINES = { left: [], right: [], up: [], down: [] };
+  for (var i = 0; i < N; i++) {
+    var row = [], col = [];
+    for (var j = 0; j < N; j++) { row.push(i * N + j); col.push(j * N + i); }
+    LINES.left.push(row);
+    LINES.right.push(row.slice().reverse());
+    LINES.up.push(col);
+    LINES.down.push(col.slice().reverse());
+  }
+
+  /**
+   * Slides everything one way. Two equal tiles that meet join once per move.
+   * steps lists where each tile went; two steps with the same "to" joined there.
+   */
+  function move(board, dir) {
+    var next = board.map(function () { return 0; });
+    var steps = [], joined = [], gained = 0, moved = false;
+    LINES[dir].forEach(function (line) {
+      var at = 0, open = false; // open: the last tile placed may still be joined
+      line.forEach(function (from) {
+        var value = board[from];
+        if (!value) return;
+        var to;
+        if (open && next[line[at - 1]] === value) {
+          to = line[at - 1];
+          next[to] = value * 2;
+          gained += value * 2;
+          joined.push(to);
+          open = false;
+        } else {
+          to = line[at++];
+          next[to] = value;
+          open = true;
+        }
+        if (to !== from) moved = true;
+        steps.push({ from: from, to: to });
+      });
+    });
+    return { board: next, steps: steps, joined: joined, gained: gained, moved: moved };
+  }
+
+  function canMove(board) {
+    return Object.keys(LINES).some(function (dir) { return move(board, dir).moved; });
+  }
+
+  /** Puts a 2 (nine times in ten) or a 4 on a random empty square; says which square, or -1. */
+  function addTile(board, random) {
+    var empty = [];
+    board.forEach(function (v, i) { if (!v) empty.push(i); });
+    if (!empty.length) return -1;
+    var at = empty[Math.floor(random() * empty.length)];
+    board[at] = random() < 0.9 ? 2 : 4;
+    return at;
+  }
+
+  function start(random) {
+    var board = [];
+    for (var i = 0; i < N * N; i++) board.push(0);
+    addTile(board, random);
+    addTile(board, random);
+    return board;
+  }
+
+  /** Whether saved data is a board that could come from a game. */
+  function validBoard(board) {
+    return Array.isArray(board) && board.length === N * N &&
+      board.some(function (v) { return v !== 0; }) &&
+      board.every(function (v) {
+        // 131072 is the largest tile that can ever be made.
+        return v === 0 || (Number.isInteger(v) && v >= 2 && v <= 131072 && (v & (v - 1)) === 0);
+      });
+  }
+
+  root.Game2048 = { N: N, GOAL: 2048, move: move, canMove: canMove, addTile: addTile, start: start, validBoard: validBoard };
+})(typeof window === 'undefined' ? globalThis : window);
+</script>
+<script>
+(function () {
+  'use strict';
+  var G = window.Game2048;
+  var SAVE = '2048.game';
+  var BEST = '2048.best';
+  var SLIDE = 100; // milliseconds, the same as .tile in the style
+  var KEYS = {
+    ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+    a: 'left', d: 'right', w: 'up', s: 'down'
+  };
+
+  // state: 'playing', 'won' (asking whether to go on) or 'over'.
+  // kept: went on after 2048, so it isn't announced again.
+  // prev: the position before the last move, for Undo.
+  var game, best, tiles = [], settle = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  // Storage can be missing or full (private browsing, strict settings). The
+  // game still has to work, it just won't be remembered.
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  }
+  function store(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* not saved */ }
+  }
+  function isScore(n) { return Number.isSafeInteger(n) && n >= 0; }
+  function validPosition(p) {
+    return !!p && G.validBoard(p.board) && isScore(p.score) && typeof p.kept === 'boolean' &&
+      ['playing', 'won', 'over'].indexOf(p.state) >= 0;
+  }
+  function position(g) { return { board: g.board, score: g.score, state: g.state, kept: g.kept }; }
+
+  // ---------------------------------------------------------------- Tiles
+
+  function place(el, at) {
+    el.style.transform = 'translate(' + (at % G.N) * 100 + '%,' + Math.floor(at / G.N) * 100 + '%)';
+  }
+  function addEl(at, value, how) {
+    var el = document.createElement('div'), face = document.createElement('span');
+    el.className = 'tile v' + value + ' d' + String(value).length + (how ? ' ' + how : '');
+    face.textContent = value;
+    el.append(face);
+    place(el, at);
+    $('tiles').append(el);
+    tiles[at] = el;
+  }
+  function drawAll(how) {
+    finishSlide();
+    $('tiles').textContent = '';
+    tiles = [];
+    game.board.forEach(function (v, at) { if (v) addEl(at, v, how); });
+  }
+
+  /** Ends a slide that is still running, so a quick next move starts from the right place. */
+  function finishSlide() {
+    if (!settle) return;
+    clearTimeout(settle.timer);
+    var done = settle.done;
+    settle = null;
+    done();
+  }
+  function slide(result, added) {
+    var old = tiles, gone = [];
+    tiles = [];
+    result.steps.forEach(function (s) {
+      var el = old[s.from];
+      el.classList.remove('added', 'joined');
+      place(el, s.to);
+      if (result.joined.indexOf(s.to) >= 0) gone.push(el); else tiles[s.to] = el;
+    });
+    var done = function () {
+      gone.forEach(function (el) { el.remove(); });
+      result.joined.forEach(function (at) { addEl(at, result.board[at], 'joined'); });
+      addEl(added, game.board[added], 'added');
+    };
+    settle = { done: done, timer: setTimeout(finishSlide, SLIDE) };
+  }
+
+  // ---------------------------------------------------------------- Game
+
+  function render(say) {
+    if (game.score > best) { best = game.score; store(BEST, best); }
+    store(SAVE, { v: 1, board: game.board, score: game.score, state: game.state, kept: game.kept, prev: game.prev });
+    $('score').textContent = game.score;
+    $('best').textContent = best;
+    $('undo').disabled = !game.prev;
+    var rows = [];
+    for (var r = 0; r < G.N; r++) {
+      rows.push('Row ' + (r + 1) + ': ' + game.board.slice(r * G.N, (r + 1) * G.N)
+        .map(function (v) { return v || 'empty'; }).join(', '));
+    }
+    $('board').setAttribute('aria-label', rows.join('. '));
+
+    var won = game.state === 'won';
+    $('end').hidden = game.state === 'playing';
+    if (game.state !== 'playing') {
+      $('end-title').textContent = won ? 'You made 2048!' : 'No more moves';
+      $('end-text').textContent = 'Your score is ' + game.score + '.' + (won ? ' You can go on for a higher one.' : '');
+      $('end-back').textContent = won ? 'Keep going' : 'Undo last move';
+      $('end-back').hidden = !won && !game.prev;
+      $('end-back').classList.toggle('primary', won);
+      $('end-new').classList.toggle('primary', !won);
+      say = $('end-title').textContent + ' ' + $('end-text').textContent;
+    }
+    $('status').textContent = say || '';
+  }
+
+  function move(dir) {
+    if (game.state !== 'playing') return;
+    var result = G.move(game.board, dir);
+    if (!result.moved) return;
+    finishSlide();
+    var next = result.board.slice();
+    var added = G.addTile(next, Math.random);
+    var reached = !game.kept && result.joined.some(function (at) { return next[at] >= G.GOAL; });
+    game = {
+      board: next, score: game.score + result.gained, kept: game.kept, prev: position(game),
+      state: reached ? 'won' : G.canMove(next) ? 'playing' : 'over'
+    };
+    slide(result, added);
+    render('Score ' + game.score);
+  }
+
+  function newGame() {
+    // Undo also brings back a game that was replaced by mistake.
+    var prev = game && game.score > 0 ? position(game) : null;
+    game = { board: G.start(Math.random), score: 0, state: 'playing', kept: false, prev: prev };
+    drawAll('added');
+    render('New game');
+  }
+
+  function undo() {
+    if (!game.prev) return;
+    var p = game.prev;
+    game = { board: p.board, score: p.score, state: p.state, kept: p.kept, prev: null };
+    drawAll();
+    render('Undone. Score ' + game.score);
+  }
+
+  function keepGoing() {
+    game.kept = true;
+    game.state = G.canMove(game.board) ? 'playing' : 'over';
+    render('Keep going');
+  }
+
+  /** Takes up the saved game; false if there is none that makes sense. */
+  function resume() {
+    var saved = load(SAVE), savedBest = load(BEST);
+    best = isScore(savedBest) ? savedBest : 0;
+    if (!validPosition(saved)) return false;
+    game = position(saved);
+    game.prev = validPosition(saved.prev) ? position(saved.prev) : null;
+    if (game.state !== 'won') game.state = G.canMove(game.board) ? 'playing' : 'over';
+    drawAll();
+    render();
+    return true;
+  }
+
+  // ---------------------------------------------------------------- Input
+
+  $('new').addEventListener('click', newGame);
+  $('end-new').addEventListener('click', newGame);
+  $('undo').addEventListener('click', undo);
+  $('end-back').addEventListener('click', function () { if (game.state === 'won') keepGoing(); else undo(); });
+  document.querySelectorAll('[data-dir]').forEach(function (b) {
+    b.addEventListener('click', function () { move(b.dataset.dir); });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      if (!e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+      return;
+    }
+    var dir = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (!dir) return;
+    e.preventDefault(); // arrows would scroll the page
+    if (!e.repeat) move(dir);
+  });
+
+  // One move per swipe, made as soon as its direction is clear.
+  var swipe = null;
+  $('play').addEventListener('pointerdown', function (e) {
+    if (!e.isPrimary) { swipe = null; return; } // a second finger: not a swipe
+    if (e.button !== 0 || e.target.closest('button')) return;
+    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    var dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    swipe = null;
+    move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  });
+  ['pointerup', 'pointercancel'].forEach(function (type) {
+    window.addEventListener(type, function () { swipe = null; });
+  });
+
+  // The game open in another tab moved on: show the same one here.
+  window.addEventListener('storage', function (e) { if (e.key === SAVE) resume(); });
+
+  // ---------------------------------------------------------------- Start
+
+  for (var i = 0; i < G.N * G.N; i++) $('squares').append(document.createElement('i'));
+  if (!resume()) newGame();
+
+  // Offline use needs a web address; a copy opened as a file is offline already.
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* plays online only */ });
+    });
+  }
+})();
+</script>
+</body>
+</html>

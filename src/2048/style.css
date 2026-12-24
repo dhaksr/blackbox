@@ -1,0 +1,122 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f3efe6; --card: #fffdf8; --ink: #22242a; --soft: #5d5f66; --line: #cbc4b4;
+  --accent: #1f5f8b; --accent-ink: #fff;
+  --board: #24272f; --square: #343842;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191b20; --card: #23262d; --ink: #f0ede6; --soft: #b0b2ba; --line: #454954;
+    --accent: #8cc8f0; --accent-ink: #10212e;
+    --board: #0e0f12; --square: #23262d;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+/* No pull-to-refresh or bounce when a swipe misses the board. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 1000px; margin: 0 auto; padding: 8px; }
+h1 { font-size: 1.25rem; margin: 0; }
+h2 { font-size: 1.5rem; margin: 0; }
+p { margin: 0; }
+
+button, #all-games {
+  font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; min-height: 44px; padding: 6px 14px; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+#all-games { display: flex; align-items: center; white-space: pre; text-decoration: none; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Swipes count anywhere below the header, so the browser must not scroll there. */
+#play {
+  position: relative; padding: 8px; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+#board {
+  --size: max(220px, min(100vw - 16px, 100vh - 236px, 520px));
+  position: relative; width: var(--size); height: var(--size); margin: 0 auto;
+  padding: 1.5%; border-radius: 12px; background: var(--board);
+}
+@supports (height: 100dvh) {
+  #board { --size: max(220px, min(100vw - 16px, 100dvh - 236px, 520px)); }
+}
+#squares, #tiles { position: absolute; inset: calc(var(--size) * .015); }
+/* Tiles come and go: a swipe that began on a removed one would be lost. */
+#tiles { pointer-events: none; }
+#squares { display: grid; grid-template: repeat(4, 1fr) / repeat(4, 1fr); }
+#squares i { margin: 6%; border-radius: 8px; background: var(--square); }
+.tile { position: absolute; left: 0; top: 0; width: 25%; height: 25%; padding: 1.5%; transition: transform .1s ease-in-out; }
+.tile span {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 8px;
+  color: #22242a; background: #fff; font-weight: 700; line-height: 1; font-size: calc(var(--size) * .1);
+}
+.tile.d3 span { font-size: calc(var(--size) * .085); }
+.tile.d4 span { font-size: calc(var(--size) * .068); }
+.tile.d5 span { font-size: calc(var(--size) * .056); }
+.tile.d6 span { font-size: calc(var(--size) * .047); }
+.v2 span { background: #efe6d2; }
+.v4 span { background: #f2d08a; }
+.v8 span { background: #ffb84d; }
+.v16 span { background: #ff9640; }
+.v32 span { background: #ff7d5a; }
+.v64 span { background: #f0718a; }
+.v128 span { background: #c78bea; }
+.v256 span { background: #98a5ff; }
+.v512 span { background: #55b8ec; }
+.v1024 span { background: #45cda9; }
+.v2048 span { background: #ffe45c; box-shadow: 0 0 0 3px #fff; }
+.tile.added span { animation: added .16s ease-out; }
+.tile.joined { z-index: 1; }
+.tile.joined span { animation: joined .16s ease-out; }
+@keyframes added { from { transform: scale(.3); opacity: 0; } }
+@keyframes joined { 50% { transform: scale(1.12); } }
+
+#panel { max-width: 520px; margin: 10px auto 0; }
+#scores { display: flex; align-items: center; gap: 18px; }
+#scores b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+#undo { margin-left: auto; }
+#hint { margin-top: 10px; color: var(--soft); font-size: .95rem; }
+.keys { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .touch { display: none; }
+  .keys { display: inline; }
+  button:not(:disabled):hover, #all-games:hover { filter: brightness(1.08); }
+}
+/* For screen readers and switch controls, where a swipe means something else. */
+#arrows { display: flex; gap: 8px; margin-top: 8px; }
+#arrows button { flex: 1; padding: 6px; }
+#arrows:not(:focus-within), #status {
+  position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+#end {
+  position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(320px, calc(100% - 24px)); padding: 18px; text-align: center;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 6px 30px #0008;
+  animation: end .2s .25s backwards;
+}
+@keyframes end { from { opacity: 0; } }
+#end p { margin: 4px 0 14px; }
+.row { display: flex; gap: 8px; }
+.row button { flex: 1; }
+
+@media (orientation: landscape) and (max-height: 620px) {
+  #play { display: flex; justify-content: center; align-items: center; gap: 24px; }
+  #board { --size: max(200px, min(100vw - 270px, 100vh - 80px, 520px)); margin: 0; flex: none; }
+  #panel { flex: 0 1 230px; margin: 0; }
+  #scores { flex-wrap: wrap; gap: 4px 18px; }
+  #undo { margin: 6px 0 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile { transition: none; }
+  .tile span, #end { animation: none !important; }
+}
