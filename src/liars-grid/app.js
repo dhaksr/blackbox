@@ -37,13 +37,13 @@
     var cells = [], tallies = [], view = null, pointed = -1, focused = -1, timer = 0;
 
     /**
-     * Shows which squares an open number is counting: the one under the mouse
-     * or finger, or else the one the keyboard is on. A mouse left lying on a
-     * covered square must not hide what the keyboard shows.
+     * Shows which squares an open number is counting: the one the keyboard is
+     * on, or else the one under the mouse or finger. A mouse left lying on the
+     * board must not hide what the keyboard shows.
      */
     function showNear() {
       function isOpen(c) { return c >= 0 && view.open[c] !== undefined; }
-      var c = isOpen(pointed) ? pointed : focused;
+      var c = isOpen(focused) ? focused : pointed;
       var on = isOpen(c) ? LG.neighbours(n, c) : [];
       cells.forEach(function (b, i) { b.classList.toggle('near', has(on, i)); });
     }

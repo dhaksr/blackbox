@@ -1,5 +1,5 @@
 /* Keeps a copy of every game so that they open without internet. */
-const CACHE = 'offline-games-d601ba4e35';
+const CACHE = 'offline-games-dece6de837';
 const FILES = ['./', 'black-box.html', 'liars-grid.html', '2048.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
