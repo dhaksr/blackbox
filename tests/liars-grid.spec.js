@@ -197,8 +197,27 @@ test('keyboard and right-click', async ({ page, isMobile }) => {
   await cell(page, 11).hover(); // a mouse left on the board changes nothing
   await cell(page, 0).hover();
   await expect(page.locator('#board .near')).toHaveCount(8);
-  await cell(page, 7).click({ button: 'right' });
-  await expect(cell(page, 7).locator('.flag')).toBeVisible();
+});
+
+test('every right-click puts a flag on or takes it off', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'phones have no right-click');
+  await play(page);
+  await page.evaluate(() => {
+    window.seen = [];
+    for (const type of ['mousedown', 'contextmenu', 'mouseup']) {
+      document.addEventListener(type, (e) => {
+        const c = e.target.closest('[data-cell]');
+        window.seen.push(type + ' ' + (c ? c.dataset.cell : e.target.tagName) + ' button ' + e.button);
+      }, true);
+    }
+  });
+  for (let i = 1; i <= 10; i++) {
+    await page.evaluate(() => { window.seen.length = 0; });
+    await cell(page, 7).click({ button: 'right' });
+    const flags = await cell(page, 7).locator('.flag').count();
+    const seen = await page.evaluate(() => window.seen.join(', '));
+    expect(flags, `right-click ${i} gave: ${seen}`).toBe(i % 2);
+  }
 });
 
 const DAMAGED = {
