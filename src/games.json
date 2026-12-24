@@ -15,5 +15,10 @@
   { "genre": "Words", "games": [] },
   { "genre": "Cards", "games": [] },
   { "genre": "Board games", "games": [] },
-  { "genre": "Arcade", "games": [] }
+  {
+    "genre": "Arcade",
+    "games": [
+      { "id": "jelly-fleet", "name": "Jelly Fleet", "text": "Pop the space jellies before they land", "ready": true }
+    ]
+  }
 ]

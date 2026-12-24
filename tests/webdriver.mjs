@@ -4,7 +4,7 @@
 //   node tests/webdriver.mjs iphone       Safari in the iPhone Simulator, on a Mac
 //   node tests/webdriver.mjs webkitgtk    WebKit on Linux (webkit2gtk-driver)
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { serve } from './server.js';
 
@@ -39,24 +39,31 @@ async function wd(method, path, body, limit = 60000) {
 }
 const js = (script, ...args) => wd('POST', `/session/${session}/execute/sync`, { script, args });
 const go = (url) => wd('POST', `/session/${session}/url`, { url });
-let shots = 0;
 /**
- * Presses a button as soon as it can be pressed. A simulated iPhone may report a
- * tap done that the page never got: then the next try is a touch at that place.
+ * Presses a button as soon as it can be pressed, and checks that the page heard it.
+ * On GitHub's Macs, taps that Safari's driver sends to the simulated iPhone can
+ * vanish on the way: the page gets no touch at all. The rest is still worth
+ * testing there, so after two such taps the script presses the buttons itself,
+ * and the result says so. Taps by finger are covered by tests/*.spec.js.
  */
+let byScript = !!process.env.BY_SCRIPT;
 async function click(css) {
   let why = 'disabled', tries = 0;
   await until('press ' + css, async () => {
     if (await js('const e = document.querySelector(arguments[0]); return !!e && !!e.disabled', css)) return false;
     try {
       const el = Object.values(await wd('POST', `/session/${session}/element`, { using: 'css selector', value: css }))[0];
+      if (byScript) {
+        await js('document.querySelector(arguments[0]).click()', css);
+        return true;
+      }
       await js(`window.heard = [];
         if (!window.listening) for (const t of ['touchstart', 'pointerdown', 'click']) {
           window.listening = true;
-          addEventListener(t, (e) => window.heard.push(t + ' on ' + (e.target.id || e.target.tagName) + ' at ' + Math.round(e.clientX) + ',' + Math.round(e.clientY)), true);
+          addEventListener(t, (e) => window.heard.push(t + ' on ' + (e.target.id || e.target.tagName)), true);
         }`);
-      if (tries++ % 2 === 0) await wd('POST', `/session/${session}/element/${el}/click`, {});
-      else await touch(css);
+      tries++;
+      await wd('POST', `/session/${session}/element/${el}/click`, {});
       for (let i = 0; i < 12; i++) {
         // Nothing to ask means that the tap opened another page.
         const heard = await js('return window.heard || ["click"]');
@@ -64,27 +71,42 @@ async function click(css) {
         why = 'the page heard ' + (heard.join(', ') || 'nothing');
         await sleep(250);
       }
-      console.log(`tap ${tries} on ${css} was lost, ${why}. ` + await js(`const r = document.querySelector(arguments[0]).getBoundingClientRect();
-        const v = window.visualViewport, on = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return JSON.stringify({ button: [r.left, r.top, r.width, r.height], page: [innerWidth, innerHeight, scrollY], seen: [v.width, v.height, v.scale, v.offsetTop],
-          shown: document.visibilityState, focus: document.hasFocus(), there: on && (on.id || on.tagName) })`, css));
-      if (which === 'iphone') screenshot(`lost-tap-${++shots}`);
+      console.log(`tap ${tries} on ${css} was lost, ${why}`);
+      // A page that got part of a tap is a fault in the page, not a lost tap.
+      if (which === 'iphone' && tries === 2 && why.endsWith('nothing')) {
+        screenshot();
+        byScript = true;
+      }
       return false;
     } catch (e) { why = e.message; return false; }
   }).catch((e) => { throw new Error(`${e.message} (${why})`); });
 }
-/** The whole simulated phone, so that a system message covering the page shows. */
-function screenshot(name) {
-  mkdirSync('test-results', { recursive: true });
-  spawnSync('xcrun', ['simctl', 'io', process.env.SIMULATOR || 'booted', 'screenshot', `test-results/${name}.png`]);
+/** Prints the whole simulated phone, so that a system message covering the page shows. */
+function screenshot() {
+  spawnSync('xcrun', ['simctl', 'io', process.env.SIMULATOR || 'booted', 'screenshot', '/tmp/phone.png']);
+  spawnSync('sips', ['-Z', '700', '-s', 'format', 'jpeg', '-s', 'formatOptions', '50', '/tmp/phone.png', '--out', '/tmp/phone.jpg']);
+  try { console.log('phone.jpg ' + readFileSync('/tmp/phone.jpg', 'base64')); } catch (e) { console.log('no picture: ' + e.message); }
 }
-async function touch(css) {
-  const [x, y] = await js(`const r = document.querySelector(arguments[0]).getBoundingClientRect();
-    return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]`, css);
-  await wd('POST', `/session/${session}/actions`, { actions: [{
-    type: 'pointer', id: 'finger', parameters: { pointerType: which === 'iphone' ? 'touch' : 'mouse' },
-    actions: [{ type: 'pointerMove', duration: 0, x, y }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 80 }, { type: 'pointerUp', button: 0 }]
-  }] });
+/** Drags from x, y by dx, dy, then holds for a while. */
+async function drag(x, y, dx, dy, hold = 0) {
+  if (!byScript) {
+    await wd('POST', `/session/${session}/actions`, { actions: [{
+      type: 'pointer', id: 'finger', parameters: { pointerType: which === 'iphone' ? 'touch' : 'mouse' },
+      actions: [
+        { type: 'pointerMove', duration: 0, x, y }, { type: 'pointerDown', button: 0 },
+        { type: 'pointerMove', duration: 200, x: x + dx, y: y + dy }, { type: 'pause', duration: hold }, { type: 'pointerUp', button: 0 }
+      ]
+    }] });
+    return;
+  }
+  const send = (type, px, py) => js(`const [type, x, y] = arguments;
+    window.dragged = type === 'pointerdown' ? document.elementFromPoint(x, y) : window.dragged;
+    window.dragged.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1,
+      pointerType: 'touch', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y }))`, type, px, py);
+  await send('pointerdown', x, y);
+  await send('pointermove', x + dx, y + dy);
+  await sleep(hold);
+  await send('pointerup', x + dx, y + dy);
 }
 const seen = (css, pattern) => until(`${css} shows ${pattern}`, async () => pattern.test(await text(css)));
 const text = (css) => js('return document.querySelector(arguments[0])?.textContent ?? ""', css);
@@ -177,13 +199,7 @@ try {
   await until('2048 board', () => js('return document.querySelectorAll("#board .tile").length === 2'));
   const [x, y] = await js(`const r = document.getElementById('board').getBoundingClientRect();
     return [Math.round(r.left + r.width / 4), Math.round(r.top + r.height / 2)]`);
-  await wd('POST', `/session/${session}/actions`, { actions: [{
-    type: 'pointer', id: 'finger', parameters: { pointerType: which === 'iphone' ? 'touch' : 'mouse' },
-    actions: [
-      { type: 'pointerMove', duration: 0, x, y }, { type: 'pointerDown', button: 0 },
-      { type: 'pointerMove', duration: 200, x: x + 120, y: y + 10 }, { type: 'pointerUp', button: 0 }
-    ]
-  }] });
+  await drag(x, y, 120, 10);
   await until('2048 swipe', async () => (await text('#score')) === '6');
   assert.equal(await js('return JSON.parse(localStorage.getItem("2048.game")).board[3]'), 4);
   await go(HOME + '2048.html');
@@ -191,14 +207,25 @@ try {
   await seen('#score', /^6$/);
   step('2048 opens, swipes and keeps its game with the server off');
 
+  await go(HOME + 'jelly-fleet.html');
+  await click('[data-level="easy"]');
+  const [fx, fy] = await js(`const r = document.getElementById('field').getBoundingClientRect();
+    return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height * .8)]`);
+  await drag(fx, fy, 12, 0, 5000);
+  assert.ok(Number(await text('#score')) > 0, 'holding the pointer pops jellies');
+  await click('#pause');
+  await seen('#end-title', /^Paused$/);
+  step('Jelly Fleet opens, fires and pauses with the server off');
+
   await go(HOME + 'liars-grid.html');
   await click('[data-level="hard"]');
   await click('#hint');
-  assert.match(await text('#status'), /Look only at the numbers in row/);
+  await seen('#status', /Look only at the numbers in row/);
   await go(HOME + 'liars-grid.html');
   await click('#continue');
-  assert.match(await text('#counts'), /Hints: 1/);
+  await seen('#counts', /Hints: 1/);
   step("Liar's Grid opens, gives a hint and keeps its game with the server off");
+  if (byScript) console.log('::warning::Every step passed, but this simulator lost the driver\'s taps, so a script pressed the buttons.');
 } catch (e) {
   console.error(e);
   process.exitCode = 1;
