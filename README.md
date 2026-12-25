@@ -10,6 +10,7 @@ Small games in the browser, for phones and computers, that work without internet
 | Puzzles | Galaxies | As in [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/doc/galaxies.html); a separate implementation. Colour squares to give every dot a galaxy that looks the same after half a turn. 5 × 5, 7 × 7 or 9 × 9, always with one answer that needs no guessing |
 | Numbers | 2048 | Slide all the tiles; equal numbers join. New tiles are 2 (nine in ten) or 4. Easy is 5 × 5 and Medium 4 × 4, both to 2048; Hard is 3 × 3, to 256 |
 | Arcade | Jelly Fleet | Steer, fire and pop the fleet before it lands. Three levels, endless waves, a queen every fifth |
+| Arcade | Last Lighthouse | Turn one beam. Ships in the light sail home, ships in the dark drift onto the rocks, and pirates must be kept dark. Three levels, endless nights, a storm every fifth |
 
 ## Play
 

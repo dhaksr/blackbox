@@ -992,7 +992,7 @@ dialog p { margin-bottom: 12px; }
         $('help-text').textContent = done ? h.done : h.after && cells[h.glow] >= 0 ? h.after : h.text;
         b.draw({ glow: done || (h.after && cells[h.glow] >= 0) ? -1 : h.glow, over: done && i === HELP.length - 1, won: done && i === HELP.length - 1 });
       },
-      say: function (what) { if (!done) $('help-text').textContent = SAYS[what]; }
+      say: function (what) { if (!done) $('help-text').textContent = what === 'picked' ? h.text : SAYS[what]; }
     });
     b.pick(h.pick);
     b.draw({ glow: h.glow });
