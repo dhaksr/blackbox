@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Galaxies</title>
+<meta name="description" content="Divide the sky into galaxies, each the same upside down around its dot. Works offline.">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Games">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3efe6; --card: #fffdf8; --ink: #22242a; --soft: #5d5f66; --line: #cbc4b4;
+  --accent: #1f5f8b; --accent-ink: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191b20; --card: #23262d; --ink: #f0ede6; --soft: #b0b2ba; --line: #454954;
+    --accent: #8cc8f0; --accent-ink: #10212e;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#app { max-width: 1000px; margin: 0 auto; padding: 8px; }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+h1 { font-size: 1.25rem; margin: 0 auto; white-space: nowrap; }
+h2 { font-size: 1.25rem; margin: 0 0 8px; }
+p { margin: 0; }
+
+button {
+  font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; min-height: 44px; padding: 6px 14px; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* The board is a night sky in light and dark mode alike. */
+.board {
+  --size: max(240px, min(100vw - 16px, 100vh - 286px, 600px));
+  --u: calc(var(--size) / var(--n));
+  position: relative; display: grid; width: var(--size); height: var(--size); margin: 0 auto;
+  grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr);
+  background: #171b2b; border-radius: 6px; overflow: hidden;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+@supports (height: 100dvh) {
+  .board { --size: max(240px, min(100vw - 16px, 100dvh - 286px, 600px)); }
+}
+.cell {
+  position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0;
+  background: var(--fill, transparent); box-shadow: inset 0 0 0 .5px #ffffff30; touch-action: none;
+}
+.cell:focus-visible { outline: 3px solid #ffd65c; outline-offset: -4px; z-index: 1; }
+.cell.can { background: #39415f; }
+/* Not joined to its dot yet. */
+.cell.loose { background: repeating-linear-gradient(45deg, var(--fill) 0 5px, #171b2b 5px 9px); }
+.cell.joined { animation: joined .25s ease-out; }
+@keyframes joined { from { transform: scale(.55); } }
+.halo { fill: none; stroke: #ffd65c; animation: glow 1.2s ease-in-out infinite alternate; }
+@keyframes glow { from { stroke-width: .06; } to { stroke-width: .16; } }
+.cell.no { box-shadow: inset 0 0 0 3px #ff7a6b; }
+.lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.walls { fill: none; stroke: #f0ede6; stroke-width: .07; stroke-linecap: round; }
+.dot { fill: #fff; stroke: #171b2b; stroke-width: .05; }
+.ring { fill: none; stroke: #ffd65c; stroke-width: .07; }
+.won .dot { fill: #ffd65c; }
+@media (hover: hover) {
+  button:not(:disabled):hover { filter: brightness(1.08); }
+}
+
+#home { max-width: 420px; margin: 0 auto; padding: 20px 16px; text-align: center; }
+#all-games { display: flex; align-items: center; gap: 5px; width: max-content; min-height: 44px; margin-top: -12px; color: var(--accent); font-weight: 600; text-decoration: none; }
+#home h1 { font-size: 2rem; margin: 4px 0; }
+#home h2 { margin: 22px 0 4px; }
+#home > button { width: 100%; min-height: 52px; margin-top: 10px; }
+#home p { color: var(--soft); }
+#new-note:not(:empty) { margin-bottom: 8px; }
+#panel { max-width: 640px; margin: 8px auto 0; }
+#counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; color: var(--soft); font-size: .95rem; }
+#counts b { color: var(--ink); }
+#status { min-height: 4.2em; margin: 4px 0 8px; text-align: center; display: flex; align-items: center; justify-content: center; }
+.row, #tools { display: flex; gap: 8px; }
+.row button, #tools button { flex: 1; }
+#tools button { padding: 6px 4px; }
+@media (max-width: 359px) {
+  header button { padding: 6px 8px; font-size: .9rem; white-space: nowrap; }
+  h1 { font-size: 1.1rem; }
+  #counts { gap: 2px 10px; font-size: .85rem; }
+  #status { font-size: .95rem; margin: 2px 0 4px; }
+}
+#again { width: 100%; }
+
+dialog {
+  border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink);
+  width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 18px;
+}
+dialog:focus { outline: none; }
+dialog::backdrop { background: #000a; }
+dialog p { margin-bottom: 12px; }
+#levels { display: grid; gap: 8px; margin-bottom: 16px; }
+#levels button { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
+#levels small { color: var(--soft); font-size: .9rem; text-align: right; }
+#help-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+#help-head h2 { margin: 0 auto 0 0; }
+#help-close { width: 44px; padding: 0; }
+#help-step { color: var(--soft); font-size: .9rem; }
+#help-topic { font-size: 1.05rem; margin: 0 0 4px; }
+#help-text { min-height: 5.6em; }
+#dlg-help .board { --size: min(260px, 100vw - 90px); margin-bottom: 16px; }
+
+@media (min-width: 860px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  main { display: flex; justify-content: center; align-items: center; gap: 24px; }
+  main .board { --size: max(240px, min(100vw - 320px, 100vh - 76px, 680px)); margin: 0; flex: none; }
+  #panel { flex: 0 1 300px; margin: 0; }
+  #tools { flex-wrap: wrap; }
+  #tools button { flex: 1 1 40%; }
+  #status { min-height: 5.6em; }
+}
+@media (prefers-reduced-motion: reduce) { .halo, .cell.joined { animation: none; } .halo { stroke-width: .12; } }
+</style>
+</head>
+<body>
+<div id="home" hidden>
+  <a id="all-games" href="index.html"><span aria-hidden="true">‹ </span>All games</a>
+  <svg viewBox="8 8 84 84" width="96" height="96" aria-hidden="true"><rect x="14" y="14" width="72" height="72" rx="6" fill="#171b2b"/><path d="M14 20a6 6 0 0 1 6-6h42v24H38v24H14z" fill="#2c6ca3"/><path d="M62 14h18a6 6 0 0 1 6 6v42H62z" fill="#a34a5e"/><path d="M38 38h24v24h24v18a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6V62h24z" fill="#3b7f52"/><path d="M62 14v48h24M62 38H38v24H14" fill="none" stroke="#f0ede6" stroke-width="4"/><g fill="#fff"><circle cx="34" cy="34" r="6"/><circle cx="74" cy="38" r="6"/><circle cx="50" cy="66" r="6"/></g></svg>
+  <h1>Galaxies</h1>
+  <p>Give every dot its galaxy. Each one looks the same when you turn it upside down.</p>
+  <button type="button" id="continue" class="primary"></button>
+  <button type="button" id="home-help">How to play</button>
+  <h2>New game</h2>
+  <p id="new-note"></p>
+  <div id="levels"></div>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <button type="button" id="go-home"><span aria-hidden="true">‹ </span>Back</button>
+    <h1>Galaxies</h1>
+    <button type="button" id="help">How to play</button>
+  </header>
+  <main>
+    <div id="board" class="board"></div>
+    <section id="panel" aria-label="Game controls">
+      <p id="counts"></p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="tools">
+        <button type="button" id="undo">Undo</button>
+        <button type="button" id="hint">Hint</button>
+        <button type="button" id="clear">Clear</button>
+        <button type="button" id="giveup">Give up</button>
+      </div>
+      <button type="button" id="again" class="primary" hidden>Play again</button>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg-giveup" aria-labelledby="giveup-title">
+  <h2 id="giveup-title">Show the answer?</h2>
+  <p>This ends the game and shows every galaxy.</p>
+  <div class="row">
+    <button type="button" data-close>Keep playing</button>
+    <button type="button" id="giveup-yes" class="primary">Show answer</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-help" aria-labelledby="help-title">
+  <div id="help-head">
+    <h2 id="help-title">How to play</h2>
+    <span id="help-step"></span>
+    <button type="button" data-close id="help-close" aria-label="Close how to play">✕</button>
+  </div>
+  <h3 id="help-topic"></h3>
+  <p id="help-text" aria-live="polite"></p>
+  <div id="help-board" class="board"></div>
+  <div class="row">
+    <button type="button" id="help-back">Back</button>
+    <button type="button" id="help-next" class="primary">Next</button>
+  </div>
+</dialog>
+
+<noscript>Galaxies needs JavaScript to run.</noscript>
+<script>
+/*
+ * Galaxies rules. No page code here, so it can be tested on its own.
+ *
+ * The grid is divided into galaxies. Each has one dot, is in one piece, and
+ * looks the same after half a turn around its dot. Squares are numbered
+ * 0..n*n-1, row by row. A dot can be in the middle of a square, on a line or on
+ * a corner, so dots are numbered on a grid twice as fine: 0..(2n-1)^2-1, where
+ * even columns and rows are the middles of squares.
+ *
+ * `cells` holds the galaxy of every square, as an index in `dots`, or -1.
+ */
+(function (root) {
+  'use strict';
+
+  // tier: the hardest reasoning a puzzle may need, see solve(); a puzzle of the
+  // level must also need it. small: how many one-square galaxies it may have.
+  var LEVELS = {
+    easy: { name: 'Easy', n: 5, tier: 1, small: 1 },
+    medium: { name: 'Medium', n: 7, tier: 2, small: 3 },
+    hard: { name: 'Hard', n: 9, tier: 3, small: 4 }
+  };
+
+  function dotX(n, d) { return d % (2 * n - 1); }
+  function dotY(n, d) { return Math.floor(d / (2 * n - 1)); }
+
+  /** The square half a turn around dot d from square c, or -1 if off the grid. */
+  function mirror(n, d, c) {
+    var x = dotX(n, d) - c % n, y = dotY(n, d) - Math.floor(c / n);
+    return x < 0 || y < 0 || x >= n || y >= n ? -1 : y * n + x;
+  }
+
+  /** The one, two or four squares that a dot touches. They are always its own. */
+  function core(n, d) {
+    var x = dotX(n, d), y = dotY(n, d), out = [];
+    for (var j = y >> 1; j <= (y + 1) >> 1; j++) {
+      for (var i = x >> 1; i <= (x + 1) >> 1; i++) out.push(j * n + i);
+    }
+    return out;
+  }
+
+  function sides(n, c) {
+    var x = c % n, out = [];
+    if (c >= n) out.push(c - n);
+    if (x < n - 1) out.push(c + 1);
+    if (c < n * n - n) out.push(c + n);
+    if (x) out.push(c - 1);
+    return out;
+  }
+
+  /** The grid at the start: only the squares that touch a dot are taken. */
+  function start(n, dots) {
+    var cells = [];
+    for (var c = 0; c < n * n; c++) cells.push(-1);
+    dots.forEach(function (d, g) { core(n, d).forEach(function (c) { cells[c] = g; }); });
+    return cells;
+  }
+
+  /** Why square c cannot join galaxy g: 'edge', 'dot', or '' if it can. */
+  function blocked(n, dots, g, c) {
+    var m = mirror(n, dots[g], c), fixed = start(n, dots);
+    if (m < 0) return 'edge';
+    return (fixed[c] >= 0 && fixed[c] !== g) || (fixed[m] >= 0 && fixed[m] !== g) ? 'dot' : '';
+  }
+
+  /** Takes square c, and its opposite, out of its galaxy. Changes `cells`. */
+  function remove(n, dots, cells, c) {
+    var g = cells[c];
+    if (g < 0 || core(n, dots[g]).indexOf(c) >= 0) return false;
+    cells[mirror(n, dots[g], c)] = -1;
+    cells[c] = -1;
+    return true;
+  }
+
+  /** Puts square c, and its opposite, in galaxy g. Changes `cells`. */
+  function add(n, dots, cells, g, c) {
+    if (cells[c] === g || blocked(n, dots, g, c)) return false;
+    var m = mirror(n, dots[g], c);
+    remove(n, dots, cells, c);
+    remove(n, dots, cells, m);
+    cells[c] = cells[m] = g;
+    return true;
+  }
+
+  /** Squares joined to dot d by squares for which ok(c) is true. */
+  function reach(n, d, ok) {
+    var todo = core(n, d), seen = [];
+    todo.forEach(function (c) { seen[c] = true; });
+    while (todo.length) {
+      sides(n, todo.pop()).forEach(function (c) {
+        if (!seen[c] && ok(c)) { seen[c] = true; todo.push(c); }
+      });
+    }
+    return seen;
+  }
+
+  /** Squares in a galaxy but not joined to its dot yet. */
+  function loose(n, dots, cells) {
+    var out = [];
+    dots.forEach(function (d, g) {
+      var seen = reach(n, d, function (c) { return cells[c] === g; });
+      cells.forEach(function (o, c) { if (o === g && !seen[c]) out.push(c); });
+    });
+    return out;
+  }
+
+  /** Dots off the grid, or touching the same square, make no sense. */
+  function soundDots(n, dots) {
+    var used = [];
+    return Array.isArray(dots) && dots.length > 0 && dots.length < 31 && dots.every(function (d) {
+      if (!Number.isInteger(d) || d < 0 || d >= (2 * n - 1) * (2 * n - 1)) return false;
+      return core(n, d).every(function (c) {
+        if (used[c]) return false;
+        used[c] = true;
+        return true;
+      });
+    });
+  }
+
+  /** Whether `cells` could come up in play: dots keep their squares, opposites match. */
+  function soundCells(n, dots, cells) {
+    if (!Array.isArray(cells) || cells.length !== n * n) return false;
+    var fixed = start(n, dots);
+    return cells.every(function (g, c) {
+      if (g === -1) return fixed[c] < 0;
+      if (!Number.isInteger(g) || g < 0 || g >= dots.length || (fixed[c] >= 0 && fixed[c] !== g)) return false;
+      var m = mirror(n, dots[g], c);
+      return m >= 0 && cells[m] === g;
+    });
+  }
+
+  function isSolved(n, dots, cells) {
+    return cells.indexOf(-1) < 0 && soundCells(n, dots, cells) && !loose(n, dots, cells).length;
+  }
+
+  // --------------------------------------------------------------- Solving
+
+  function single(mask) { return (mask & (mask - 1)) === 0; }
+  function indexOfBit(mask) { return 31 - Math.clz32(mask); }
+
+  /**
+   * Works out squares by logic alone, never by guessing. may[c] is the set of
+   * galaxies (as bits) that square c could still be in. Tiers of reasoning:
+   *   1  A galaxy needs both a square and its opposite, and a way to them.
+   *   2  A square on the only way to a known part of a galaxy is in it too.
+   *   3  Trying a galaxy for a square leads to a contradiction by tiers 1 and 2.
+   * Returns { may, tier (the hardest one used), done }, or null for a
+   * contradiction. With `stop`, returns as soon as stop(may) is true.
+   */
+  function solve(n, dots, cells, tier, stop) {
+    var all = n * n, may = [], used = 1, c;
+    // Looked up very often, so worked out once.
+    var next = [], opposite = dots.map(function () { return []; });
+    var cores = dots.map(function (d) { return core(n, d); });
+    for (c = 0; c < all; c++) {
+      next.push(sides(n, c));
+      may.push(0);
+      for (var g = 0; g < dots.length; g++) {
+        opposite[g].push(mirror(n, dots[g], c));
+        if (opposite[g][c] >= 0) may[c] |= 1 << g;
+      }
+    }
+    cells.forEach(function (o, i) { if (o >= 0) may[i] = 1 << o; });
+
+    /** Flood from a dot over squares that may be its own, leaving out one. */
+    function flood(may, g, without) {
+      var seen = new Uint8Array(all), todo = cores[g].slice(), i;
+      for (i = 0; i < todo.length; i++) seen[todo[i]] = 1;
+      while (todo.length) {
+        var list = next[todo.pop()];
+        for (i = 0; i < list.length; i++) {
+          var s = list[i];
+          if (!seen[s] && s !== without && (may[s] >> g) & 1) { seen[s] = 1; todo.push(s); }
+        }
+      }
+      return seen;
+    }
+
+    /** One round of tier 1. Returns -1 for a contradiction, else whether it learnt anything. */
+    function narrow(may) {
+      var learnt = 0;
+      for (var g = 0; g < dots.length; g++) {
+        var bit = 1 << g, seen = flood(may, g, -1);
+        for (var c = 0; c < all; c++) {
+          if (!(may[c] & bit)) continue;
+          var m = opposite[g][c];
+          if (!seen[c] || !(may[m] & bit)) { may[c] &= ~bit; learnt = 1; if (!may[c]) return -1; }
+          else if (may[c] === bit && may[m] !== bit) { may[m] = bit; learnt = 1; }
+        }
+      }
+      return learnt;
+    }
+
+    /** One finding of tier 2. */
+    function bridge(may) {
+      for (var g = 0; g < dots.length; g++) {
+        var bit = 1 << g, c, own = [];
+        for (c = 0; c < all; c++) own.push(may[c] === bit ? bit : 0);
+        var near = flood(own, g, -1), far = [];
+        for (c = 0; c < all; c++) if (own[c] && !near[c]) far.push(c);
+        if (!far.length) continue;
+        for (c = 0; c < all; c++) {
+          if (own[c] || !(may[c] & bit)) continue;
+          var seen = flood(may, g, c);
+          if (far.some(function (f) { return !seen[f]; })) { may[c] = bit; return true; }
+        }
+      }
+      return false;
+    }
+
+    function settle(may, top, note) {
+      for (;;) {
+        var r = narrow(may);
+        if (r < 0) return false;
+        if (note && stop && stop(may)) return true;
+        if (r) continue;
+        if (top < 2 || !bridge(may)) return true;
+        if (note) used = Math.max(used, 2);
+      }
+    }
+
+    /** One finding of tier 3. */
+    function tryOut() {
+      for (var c = 0; c < all; c++) {
+        if (single(may[c])) continue;
+        for (var g = 0; g < dots.length; g++) {
+          if (!((may[c] >> g) & 1)) continue;
+          var copy = may.slice();
+          copy[c] = 1 << g;
+          if (!settle(copy, 2, false)) { may[c] &= ~(1 << g); return true; }
+        }
+      }
+      return false;
+    }
+
+    for (;;) {
+      if (!settle(may, tier, true)) return null;
+      var done = may.every(single);
+      if (done || (stop && stop(may)) || tier < 3 || !tryOut()) return { may: may, tier: used, done: done };
+      used = 3;
+    }
+  }
+
+  /**
+   * The next square that can be worked out from correct `cells`, by the easiest
+   * reasoning that finds one: { cell, galaxy, tier }, or null.
+   */
+  function hint(n, dots, cells) {
+    var found = -1;
+    function stop(may) {
+      found = -1;
+      // A square next to its galaxy is easier to see than one far away.
+      may.forEach(function (m, c) {
+        if (cells[c] >= 0 || !m || !single(m)) return;
+        var g = indexOfBit(m);
+        if (found < 0 || sides(n, c).some(function (s) { return cells[s] === g; })) found = c;
+      });
+      return found >= 0;
+    }
+    for (var tier = 1; tier <= 3; tier++) {
+      var r = solve(n, dots, cells, tier, stop);
+      if (r && found >= 0) return { cell: found, galaxy: indexOfBit(r.may[found]), tier: tier };
+    }
+    return null;
+  }
+
+  // -------------------------------------------------------------- Making
+
+  function pick(list, random) { return list[Math.floor(random() * list.length)]; }
+
+  /** Fills the grid with galaxies, whatever they turn out to be. */
+  function divide(n, random) {
+    var cells = start(n, []), dots = [], free = cells.map(function (v, c) { return c; });
+
+    /** Grows a galaxy of up to `size` squares around d, on squares still free. */
+    function grow(d, size) {
+      var own = core(n, d);
+      if (!own.every(function (c) { return cells[c] < 0; })) return [];
+      while (own.length < size) {
+        var edge = [];
+        own.forEach(function (o) {
+          sides(n, o).forEach(function (c) {
+            var m = mirror(n, d, c);
+            if (cells[c] < 0 && m >= 0 && cells[m] < 0 && own.indexOf(c) < 0) edge.push(c);
+          });
+        });
+        if (!edge.length) break;
+        var c = pick(edge, random);
+        own.push(c, mirror(n, d, c));
+      }
+      return own;
+    }
+
+    while (free.length) {
+      // Several tries around one free square; the largest is kept, so that few
+      // galaxies end up with a single square.
+      var c = pick(free, random), best = [], at = 0, size = 3 + Math.floor(random() * (n + 2));
+      for (var i = 0; i < 8; i++) {
+        var x = 2 * (c % n) + Math.floor(random() * 3) - 1, y = 2 * Math.floor(c / n) + Math.floor(random() * 3) - 1;
+        if (i === 7) { x = 2 * (c % n); y = 2 * Math.floor(c / n); }
+        if (x < 0 || y < 0 || x > 2 * n - 2 || y > 2 * n - 2) continue;
+        var d = y * (2 * n - 1) + x, own = grow(d, size);
+        if (own.length > best.length) { best = own; at = d; }
+      }
+      best.forEach(function (o) { cells[o] = dots.length; });
+      dots.push(at);
+      free = free.filter(function (o) { return cells[o] < 0; });
+    }
+    return { dots: dots, cells: cells };
+  }
+
+  /** A new puzzle with exactly one answer: { dots, answer }. */
+  function generate(level, random) {
+    var lv = LEVELS[level], n = lv.n, spare = null;
+    random = random || Math.random;
+    for (var solved = 0; ;) {
+      var p = divide(n, random), sizes = p.dots.map(function () { return 0; });
+      p.cells.forEach(function (g) { sizes[g]++; });
+      if (p.dots.length > 30 || p.dots.length < n - 1 || sizes.filter(function (s) { return s === 1; }).length > lv.small) continue;
+      var r = solve(n, p.dots, start(n, p.dots), lv.tier);
+      if (!r || !r.done) continue;
+      var made = { dots: p.dots, answer: p.cells };
+      if (r.tier === lv.tier) return made;
+      // Easier than the level is better than a long wait.
+      spare = spare || made;
+      if (++solved > 300) return spare;
+    }
+  }
+
+  root.Galaxies = {
+    LEVELS: LEVELS, dotX: dotX, dotY: dotY, mirror: mirror, core: core, sides: sides, start: start, blocked: blocked,
+    add: add, remove: remove, loose: loose, soundDots: soundDots, soundCells: soundCells, isSolved: isSolved,
+    solve: solve, hint: hint, generate: generate
+  };
+})(typeof window === 'undefined' ? globalThis : window);
+</script>
+<script>
+(function () {
+  'use strict';
+  var GX = window.Galaxies;
+  var LEVELS = GX.LEVELS;
+  var SAVE = 'galaxies.game';
+  var BEST = 'galaxies.best';
+  var UNDOS = 100;
+  var FILLS = ['#2c6ca3', '#a34a5e', '#3b7f52', '#7d5bb0', '#a0661f', '#22807c', '#96489a', '#66718a'];
+
+  function $(id) { return document.getElementById(id); }
+
+  // Storage can be missing or full (private browsing, strict settings). The
+  // game still has to work, it just won't be remembered.
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  }
+  function store(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* not saved */ }
+  }
+  function has(list, v) { return list.indexOf(v) >= 0; }
+
+  // ---------------------------------------------------------------- Board
+
+  /** A colour for each dot, so that dots near each other differ. */
+  function colours(n, dots) {
+    var out = [];
+    dots.forEach(function (d) {
+      var worst = FILLS.map(function () { return 0; });
+      out.forEach(function (f, i) {
+        var x = GX.dotX(n, d) - GX.dotX(n, dots[i]), y = GX.dotY(n, d) - GX.dotY(n, dots[i]);
+        worst[f] += 1 / (x * x + y * y);
+      });
+      out.push(worst.indexOf(Math.min.apply(null, worst)));
+    });
+    return out;
+  }
+
+  function shape(name, cls, attrs) {
+    var e = document.createElementNS('http://www.w3.org/2000/svg', name);
+    e.setAttribute('class', cls);
+    Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+
+  /**
+   * A grid that can be played on, in the game and in How to play.
+   *   cells: the galaxy of every square, changed in place
+   *   on.change(before, told): the player changed something; before is the old
+   *     cells, and told is whether on.say has just explained a refused square
+   *   on.say(what): what happened, a key of SAYS
+   * Returns { draw(extra), pick(galaxy), cells }.
+   */
+  function createBoard(el, n, dots, cells, on) {
+    var fixed = GX.start(n, dots), fills = colours(n, dots);
+    var buttons = [], picked = -1, extra = {}, refused = -1, drag = null, handled = false, drawn = null;
+    var walls = shape('path', 'walls', {}), ring = shape('circle', 'ring', { r: .27 }), halo = shape('rect', 'halo', { width: .86, height: .86 });
+    var svg = shape('svg', 'lines', { viewBox: '0 0 ' + n + ' ' + n, 'aria-hidden': 'true' });
+
+    el.textContent = '';
+    el.style.setProperty('--n', n);
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', n + ' by ' + n + ' grid with ' + dots.length + (dots.length === 1 ? ' dot' : ' dots'));
+    svg.appendChild(walls);
+    dots.forEach(function (d) {
+      svg.appendChild(shape('circle', 'dot', { cx: GX.dotX(n, d) / 2 + .5, cy: GX.dotY(n, d) / 2 + .5, r: .17 }));
+    });
+    svg.appendChild(ring);
+    svg.appendChild(halo);
+
+    /** extra: { glow: square, over: no more changes, won } */
+    function draw(next) {
+      if (next) extra = next;
+      var loose = GX.loose(n, dots, cells), path = '';
+      buttons.forEach(function (b, c) {
+        var g = cells[c], x = c % n, y = Math.floor(c / n), says = 'empty', cls = 'cell';
+        if (g >= 0) {
+          b.style.setProperty('--fill', FILLS[fills[g]]);
+          says = (fixed[c] === g ? 'dot ' : 'galaxy ') + (g + 1);
+          if (fixed[c] === g && g === picked) says += ', picked';
+          if (has(loose, c)) { cls += ' loose'; says += ', not joined to its dot'; }
+          if (drawn && drawn[c] !== g) cls += ' joined';
+        } else {
+          b.style.removeProperty('--fill');
+          var m = picked < 0 || extra.over ? -1 : GX.mirror(n, dots[picked], c);
+          if (m >= 0 && cells[m] < 0) cls += ' can';
+        }
+        if (extra.glow === c) { cls += ' glow'; says += ', highlighted'; }
+        if (refused === c) cls += ' no';
+        if (b.className !== cls) b.className = cls;
+        b.setAttribute('aria-label', 'Row ' + (y + 1) + ', column ' + (x + 1) + ', ' + says);
+        if (x < n - 1 && cells[c + 1] !== g) path += 'M' + (x + 1) + ' ' + y + 'v1';
+        if (y < n - 1 && cells[c + n] !== g) path += 'M' + x + ' ' + (y + 1) + 'h1';
+      });
+      walls.setAttribute('d', path + 'M0 0H' + n + 'V' + n + 'H0Z');
+      ring.style.display = picked < 0 || extra.over ? 'none' : '';
+      if (picked >= 0) {
+        ring.setAttribute('cx', GX.dotX(n, dots[picked]) / 2 + .5);
+        ring.setAttribute('cy', GX.dotY(n, dots[picked]) / 2 + .5);
+      }
+      halo.style.display = extra.glow >= 0 ? '' : 'none';
+      if (extra.glow >= 0) {
+        halo.setAttribute('x', extra.glow % n + .07);
+        halo.setAttribute('y', Math.floor(extra.glow / n) + .07);
+      }
+      el.classList.toggle('won', !!extra.won);
+      drawn = cells.slice();
+    }
+
+    function join(c) {
+      var why = GX.blocked(n, dots, picked, c);
+      refused = -1;
+      // Passing over another dot is no mistake worth explaining.
+      if (why && fixed[c] < 0) { refused = c; on.say(why); }
+      if (!why) GX.add(n, dots, cells, picked, c);
+      draw();
+    }
+
+    function tap(c) {
+      if (extra.over) return;
+      var before = cells.slice();
+      refused = -1;
+      if (fixed[c] >= 0) {
+        picked = fixed[c];
+        draw();
+        on.say('picked');
+      } else if (cells[c] >= 0) {
+        GX.remove(n, dots, cells, c);
+        draw();
+        on.change(before);
+      } else if (picked < 0) on.say('none');
+      else {
+        join(c);
+        if (cells[c] >= 0) on.change(before);
+      }
+    }
+
+    /** The square at a point, or -1 off the board or near a line, so that slanting drags stay clean. */
+    function at(px, py, margin) {
+      var r = el.getBoundingClientRect();
+      var x = (px - r.left) / r.width * n, y = (py - r.top) / r.height * n;
+      if (x < 0 || y < 0 || x >= n || y >= n) return -1;
+      if (Math.min(x % 1, y % 1, 1 - x % 1, 1 - y % 1) < margin) return -1;
+      return Math.floor(y) * n + Math.floor(x);
+    }
+
+    function follow(px, py) {
+      // Fast fingers skip squares, so look along the way too.
+      var step = el.clientWidth / n / 5;
+      var parts = Math.max(1, Math.ceil(Math.hypot(px - drag.x, py - drag.y) / step));
+      for (var i = 1; i <= parts; i++) {
+        var c = at(drag.x + (px - drag.x) * i / parts, drag.y + (py - drag.y) * i / parts, .12);
+        if (c < 0 || c === drag.last) continue;
+        if (!drag.moved) {
+          drag.moved = true;
+          var own = cells[drag.from];
+          if (own >= 0) picked = own;
+          if (picked < 0) on.say('none'); else if (own < 0) join(drag.from);
+        }
+        drag.last = c;
+        if (picked >= 0) join(c);
+      }
+      drag.x = px;
+      drag.y = py;
+    }
+
+    // Set as properties, because How to play uses one element for many boards.
+    el.onpointerdown = function (e) {
+      handled = false;
+      if (drag || extra.over || e.button !== 0) return;
+      var c = at(e.clientX, e.clientY, 0);
+      if (c < 0) return;
+      drag = { id: e.pointerId, from: c, last: c, x: e.clientX, y: e.clientY, moved: false, before: cells.slice() };
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* already let go */ }
+    };
+    el.onpointermove = function (e) {
+      if (drag && e.pointerId === drag.id) follow(e.clientX, e.clientY);
+    };
+    function end(e, cancelled) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var d = drag;
+      drag = null;
+      handled = true;
+      if (!d.moved) { if (!cancelled) tap(d.from); return; }
+      if (d.before.some(function (g, c) { return g !== cells[c]; })) on.change(d.before, refused >= 0);
+    }
+    el.onpointerup = function (e) { end(e, false); };
+    el.onpointercancel = function (e) { end(e, true); };
+    el.oncontextmenu = function (e) { e.preventDefault(); };
+
+    function add(c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.tabIndex = c ? -1 : 0;
+      b.dataset.cell = c;
+      b.addEventListener('click', function (e) {
+        // Mouse and touch were dealt with above; keyboards and screen readers come here.
+        if (handled && e.detail !== 0) { handled = false; return; }
+        tap(c);
+      });
+      b.addEventListener('focus', function () {
+        buttons.forEach(function (o) { o.tabIndex = -1; });
+        b.tabIndex = 0;
+      });
+      b.addEventListener('keydown', function (e) {
+        var d = { ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowLeft: [-1, 0] }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        var x = c % n + d[0], y = Math.floor(c / n) + d[1];
+        if (x >= 0 && x < n && y >= 0 && y < n) buttons[y * n + x].focus();
+      });
+      buttons.push(b);
+      el.appendChild(b);
+    }
+    for (var c = 0; c < n * n; c++) add(c);
+    el.appendChild(svg);
+    draw({});
+    return { draw: draw, cells: cells, pick: function (g) { picked = g; refused = -1; } };
+  }
+
+  var SAYS = {
+    none: 'Start at a dot: drag from it, or tap it to pick it.',
+    picked: 'Picked. Drag from it, or tap the squares it should have.',
+    edge: 'That square cannot join. Its opposite, half a turn around the dot, is off the grid.',
+    dot: 'That square cannot join. Its opposite, half a turn around the dot, belongs to another dot.'
+  };
+
+  // ----------------------------------------------------------------- Game
+
+  // A saved game: dots, answer and cells as in engine.js; past holds earlier
+  // cells for Undo.
+  var game = null;
+  var board = null;
+  var clue = null;
+
+  function isCount(v) { return Number.isInteger(v) && v >= 0; }
+
+  /** A saved game may be damaged or from another version: use it only if sound. */
+  function validGame(g) {
+    if (!g || typeof g !== 'object' || g.v !== 1) return false;
+    var lv = Object.prototype.hasOwnProperty.call(LEVELS, g.level) && LEVELS[g.level];
+    return !!lv && GX.soundDots(lv.n, g.dots) && Array.isArray(g.answer) && GX.isSolved(lv.n, g.dots, g.answer) &&
+      GX.soundCells(lv.n, g.dots, g.cells) && Array.isArray(g.past) && g.past.length <= UNDOS &&
+      g.past.every(function (p) { return GX.soundCells(lv.n, g.dots, p); }) &&
+      isCount(g.moves) && isCount(g.hints) && has(['playing', 'won', 'shown'], g.state);
+  }
+
+  function show(g) {
+    game = g;
+    clue = null;
+    board = createBoard($('board'), LEVELS[g.level].n, g.dots, g.cells, { change: onChange, say: function (what) {
+      if (clue) { clue = null; render(); }
+      $('status').textContent = SAYS[what];
+    } });
+  }
+
+  function newGame(level) {
+    var p = GX.generate(level);
+    show({
+      v: 1, level: level, dots: p.dots, answer: p.answer, cells: GX.start(LEVELS[level].n, p.dots), past: [],
+      moves: 0, hints: 0, state: 'playing'
+    });
+    view('game');
+    render('Drag from a dot to grow its galaxy. The opposite square joins by itself.');
+  }
+
+  /** Switches between the start page and the game. */
+  function view(name) {
+    $('home').hidden = name !== 'home';
+    $('app').hidden = name !== 'game';
+    window.scrollTo(0, 0);
+  }
+
+  function left() { return game.cells.filter(function (g) { return g < 0; }).length; }
+
+  function render(message) {
+    var over = game.state !== 'playing';
+    board.draw({ glow: clue ? clue.cell : -1, over: over, won: game.state === 'won' });
+    var counts = [['Galaxies', game.dots.length], ['Squares left', left()]];
+    if (game.hints) counts.push(['Hints', game.hints]);
+    $('counts').replaceChildren.apply($('counts'), counts.map(function (c) {
+      var s = document.createElement('span'), b = document.createElement('b');
+      b.textContent = c[1];
+      s.append(c[0] + ': ', b);
+      return s;
+    }));
+    if (message !== undefined) $('status').textContent = message;
+    $('undo').disabled = !game.past.length;
+    $('clear').disabled = left() === GX.start(LEVELS[game.level].n, game.dots).filter(function (g) { return g < 0; }).length;
+    $('tools').hidden = over;
+    $('again').hidden = !over;
+    store(SAVE, game);
+  }
+
+  function remember(before) {
+    game.past.push(before);
+    if (game.past.length > UNDOS) game.past.shift();
+    game.moves++;
+    clue = null;
+  }
+
+  function onChange(before, told) {
+    remember(before);
+    var n = LEVELS[game.level].n;
+    if (GX.isSolved(n, game.dots, game.cells)) { win(); return; }
+    render(told ? undefined : left() ? '' : 'Every square is taken, but the striped ones are not joined to their dot.');
+  }
+
+  function setCells(cells) {
+    cells.forEach(function (g, c) { game.cells[c] = g; });
+  }
+
+  function win() {
+    game.state = 'won';
+    game.past = [];
+    var best = records(), b = best[game.level] || { won: 0, alone: 0 };
+    b.won++;
+    if (!game.hints) b.alone++;
+    best[game.level] = b;
+    store(BEST, best);
+    render(game.hints ? 'Solved! Every dot has its galaxy.' : 'Solved without a hint! Every dot has its galaxy.');
+  }
+
+  function records() {
+    var best = load(BEST), out = {};
+    Object.keys(LEVELS).forEach(function (k) {
+      var b = best && best[k];
+      if (b && isCount(b.won) && isCount(b.alone)) out[k] = { won: b.won, alone: b.alone };
+    });
+    return out;
+  }
+
+  function findHint() {
+    var n = LEVELS[game.level].n;
+    for (var c = 0; c < n * n; c++) {
+      if (game.cells[c] >= 0 && game.cells[c] !== game.answer[c]) {
+        return { cell: c, galaxy: -1, text: 'The glowing square is in the wrong galaxy. Tap it to take it out.' };
+      }
+    }
+    var h = GX.hint(n, game.dots, game.cells);
+    return h && { cell: h.cell, galaxy: h.galaxy, text: [
+      'Only the ringed dot can have the glowing square. No other dot has room for it and its opposite.',
+      'The glowing square goes with the ringed dot, or a galaxy could not stay in one piece.',
+      'Try any other dot for the glowing square, and soon something no longer fits. So it goes with the ringed dot.'
+    ][h.tier - 1] };
+  }
+
+  function onHint() {
+    if (game.state !== 'playing') return;
+    if (!clue) {
+      clue = findHint();
+      if (!clue) return;
+      game.hints++;
+      game.moves++;
+    }
+    board.pick(clue.galaxy);
+    render(clue.text);
+  }
+
+  function onUndo() {
+    if (game.state !== 'playing' || !game.past.length) return;
+    setCells(game.past.pop());
+    clue = null;
+    render('');
+  }
+
+  function onClear() {
+    if (game.state !== 'playing') return;
+    var before = game.cells.slice();
+    setCells(GX.start(LEVELS[game.level].n, game.dots));
+    remember(before);
+    board.pick(-1);
+    render('Cleared. Undo brings it back.');
+  }
+
+  function giveUp() {
+    setCells(game.answer);
+    game.state = 'shown';
+    game.past = [];
+    clue = null;
+    render('Here is the answer. Give any galaxy half a turn around its dot and it looks the same.');
+  }
+
+  // -------------------------------------------------------------- Tutorial
+
+  // Each step is a 4 by 4 grid. `also` lists squares already taken, as
+  // [galaxy, square]; `done` is said once `test` is true of the cells.
+  var HELP = [
+    { title: 'Grow a galaxy', dots: [16], also: [], glow: 6,
+      text: 'Every dot is the middle of a galaxy. Drag from the dot to the glowing square.',
+      test: function (g) { return g[6] === 0; },
+      done: 'The opposite square joined by itself. That is the rule: a galaxy looks the same when you turn it upside down around its dot.' },
+    { title: 'Dots can sit on a line', dots: [17], also: [], glow: 1,
+      text: 'This dot is between two squares, so it has both. You can also tap: first the dot, then the glowing square.',
+      test: function (g) { return g[1] === 0; },
+      done: 'Its opposite joined again, half a turn around the dot. Lighter squares show where the picked dot has room.' },
+    { title: 'Take a square back', dots: [16, 41], also: [[0, 6], [0, 1]], glow: 6,
+      text: 'Tap a coloured square to take it and its opposite back. Try the glowing one.',
+      test: function (g) { return g[6] < 0; },
+      done: 'Gone. "Undo" also takes back your last move, whatever it was.' },
+    { title: 'Fill the whole grid', dots: [5, 9, 31, 45], also: [], glow: -1,
+      text: 'Your turn. Every square belongs to one dot, and every galaxy is in one piece. Stripes mean that a square is not joined to its dot yet.',
+      test: function (g) { return GX.isSolved(4, [5, 9, 31, 45], g); },
+      done: 'Solved! There is always exactly one answer, and you never need to guess. If you are stuck, tap "Hint".' }
+  ];
+  var helpAt = 0;
+
+  function showHelp(i) {
+    helpAt = i;
+    var h = HELP[i], n = 4, done = false, cells = GX.start(n, h.dots);
+    h.also.forEach(function (a) { GX.add(n, h.dots, cells, a[0], a[1]); });
+    $('help-back').disabled = i === 0;
+    $('help-step').textContent = (i + 1) + ' of ' + HELP.length;
+    $('help-topic').textContent = h.title;
+    $('help-text').textContent = h.text;
+    $('help-next').textContent = i < HELP.length - 1 ? 'Next' : $('home').hidden ? 'Back to the game' : inProgress() ? 'Done' : 'Play an easy game';
+    var b = createBoard($('help-board'), n, h.dots, cells, {
+      change: function () {
+        done = done || h.test(cells);
+        $('help-text').textContent = done ? h.done : h.text;
+        b.draw({ glow: done ? -1 : h.glow, over: done && i === HELP.length - 1, won: done && i === HELP.length - 1 });
+      },
+      say: function (what) { if (!done) $('help-text').textContent = SAYS[what]; }
+    });
+    b.draw({ glow: h.glow });
+  }
+
+  // -------------------------------------------------------------- Dialogs
+
+  function openDialog(d) {
+    if (d.open) return;
+    d.showModal();
+    // Otherwise the browser outlines the first button, which looks like a hint.
+    d.tabIndex = -1;
+    d.focus();
+  }
+
+  function inProgress() { return !!game && game.state === 'playing' && game.moves > 0; }
+
+  function goHome() {
+    var best = records();
+    var going = inProgress();
+    $('continue').hidden = !going;
+    if (going) $('continue').textContent = 'Continue your ' + LEVELS[game.level].name.toLowerCase() + ' game';
+    $('home-help').classList.toggle('primary', !going && !Object.keys(best).length);
+    $('new-note').textContent = going ? 'This replaces the game you are playing.' : '';
+    $('levels').replaceChildren.apply($('levels'), Object.keys(LEVELS).map(function (k) {
+      var lv = LEVELS[k], b = document.createElement('button');
+      var name = document.createElement('b'), info = document.createElement('small');
+      b.type = 'button';
+      b.dataset.level = k;
+      name.textContent = lv.name;
+      info.textContent = lv.n + ' × ' + lv.n +
+        (best[k] ? '. Solved ' + best[k].won + (best[k].alone ? ', ' + best[k].alone + ' without hints' : '') : '');
+      b.append(name, info);
+      b.addEventListener('click', function () { newGame(k); });
+      return b;
+    }));
+    view('home');
+  }
+
+  function openHelp() { showHelp(0); openDialog($('dlg-help')); }
+
+  $('go-home').addEventListener('click', goHome);
+  $('continue').addEventListener('click', function () {
+    show(game);
+    view('game');
+    render('Your game is where you left it.');
+  });
+  $('again').addEventListener('click', function () { newGame(game.level); });
+  $('help').addEventListener('click', openHelp);
+  $('home-help').addEventListener('click', openHelp);
+  $('help-next').addEventListener('click', function () {
+    if (helpAt < HELP.length - 1) { showHelp(helpAt + 1); return; }
+    $('dlg-help').close();
+    if (!$('home').hidden) { if (inProgress()) goHome(); else newGame('easy'); }
+  });
+  $('help-back').addEventListener('click', function () { if (helpAt > 0) showHelp(helpAt - 1); });
+  $('undo').addEventListener('click', onUndo);
+  $('hint').addEventListener('click', onHint);
+  $('clear').addEventListener('click', onClear);
+  $('giveup').addEventListener('click', function () { openDialog($('dlg-giveup')); });
+  $('giveup-yes').addEventListener('click', function () { $('dlg-giveup').close(); giveUp(); });
+  document.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', function () { b.closest('dialog').close(); });
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !$('app').hidden && !document.querySelector('dialog[open]')) {
+      e.preventDefault();
+      onUndo();
+    }
+  });
+
+  // ---------------------------------------------------------------- Start
+
+  var saved = load(SAVE);
+  if (validGame(saved)) game = saved;
+  goHome();
+
+  // Offline use needs a web address; a copy opened as a file is offline already.
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* plays online only */ });
+    });
+  }
+})();
+</script>
+</body>
+</html>

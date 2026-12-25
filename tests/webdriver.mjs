@@ -244,6 +244,20 @@ try {
   await click('#continue');
   await seen('#counts', /Hints: 1/);
   step("Liar's Grid opens, gives a hint and keeps its game with the server off");
+
+  await go(HOME + 'galaxies.html');
+  await js(`localStorage.setItem('galaxies.game', JSON.stringify({ v: 1, level: 'easy', dots: [64, 20, 25, 67, 70],
+    answer: [1, 1, 1, 2, 2, 1, 1, 1, 2, 2, 1, 1, 1, 2, 2, 0, 0, 3, 4, 4, 0, 0, 3, 4, 4],
+    cells: [-1, 1, 1, 2, 2, -1, 1, -1, 2, 2, 1, 1, -1, 2, 2, 0, 0, 3, 4, 4, 0, 0, 3, 4, 4], past: [], moves: 1, hints: 0, state: 'playing' }))`);
+  await go(HOME + 'galaxies.html');
+  await click('#continue');
+  const [gx, gy, side] = await js(`const r = document.querySelector('#board [data-cell="6"]').getBoundingClientRect();
+    return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2), Math.round(r.width)]`);
+  await drag(gx, gy, -side, 0);
+  await seen('#counts', /Squares left: 2/);
+  await click('#board [data-cell="0"]');
+  await seen('#status', /Solved without a hint!/);
+  step('Galaxies opens, drags, taps and is solved with the server off');
   if (byScript) console.log('::warning::Every step passed, but this simulator lost the driver\'s taps, so a script pressed the buttons.');
 } catch (e) {
   console.error(e);
