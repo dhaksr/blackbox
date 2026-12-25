@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Two at Once</title>
+<meta name="description" content="One swipe moves two characters in two different mazes. Get both home without either falling. Works offline.">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Games">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<div id="home" hidden>
+  <a id="all-games" href="index.html"><span aria-hidden="true">‹ </span>All games</a>
+  <svg viewBox="0 0 100 100" width="96" height="96" aria-hidden="true"><path d="M18 8h32v84H18A10 10 0 0 1 8 82V18A10 10 0 0 1 18 8" fill="#f1dcae"/><path d="M50 8h32a10 10 0 0 1 10 10v64a10 10 0 0 1-10 10H50" fill="#2b3353"/><g stroke="#f08a1d" stroke-width="4" stroke-linecap="round"><path d="M29 19v4M29 45v4M14 34h4M40 34h4M18.500 23.500l2.500 2.500M37 42l2.500 2.500M39.500 23.500L37 26M21 42l-2.500 2.500"/><circle cx="29" cy="34" r="6.500" fill="#ffb52e"/></g><path d="M76 45a13 13 0 1 1-5-22 11 11 0 0 0 5 22" fill="#dfe6ff"/><g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 70h20M31 62l8 8-8 8" stroke="#24272f"/><path d="M60 70h20M73 62l8 8-8 8" stroke="#dfe6ff"/></g></svg>
+  <h1>Two at Once</h1>
+  <p>One swipe moves Sun and Moon, each in their own maze. Get both home, and don't let either fall.</p>
+  <button type="button" id="continue" class="primary"></button>
+  <button type="button" id="home-help">How to play</button>
+  <h2>New game</h2>
+  <p id="new-note"></p>
+  <div id="levels"></div>
+</div>
+
+<div id="app" hidden>
+<header>
+  <button type="button" id="go-home"><span aria-hidden="true">‹ </span>Back</button>
+  <h1>Two at Once</h1>
+  <button type="button" id="help">How to play</button>
+</header>
+<main id="play">
+  <div id="boards" class="pair"></div>
+  <section id="panel" aria-label="Game controls">
+    <p id="counts"><span>Swipes <b id="swipes">0</b></span><span>Fewest possible <b id="fewest">0</b></span></p>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div class="row" id="playing">
+      <button type="button" id="undo">Undo</button>
+      <button type="button" id="restart">Start again</button>
+      <button type="button" id="hint">Hint</button>
+    </div>
+    <div class="row" id="won" hidden>
+      <button type="button" id="retry">Try again</button>
+      <button type="button" id="next" class="primary">Next puzzle</button>
+    </div>
+    <div class="arrows" role="group" aria-label="Move Sun and Moon">
+      <button type="button" data-dir="left">Left</button>
+      <button type="button" data-dir="up">Up</button>
+      <button type="button" data-dir="down">Down</button>
+      <button type="button" data-dir="right">Right</button>
+    </div>
+  </section>
+</main>
+</div>
+
+<dialog id="dlg-help" aria-labelledby="help-title">
+  <div id="help-head">
+    <h2 id="help-title">How to play</h2>
+    <span id="help-step"></span>
+    <button type="button" id="help-close" aria-label="Close how to play">✕</button>
+  </div>
+  <h3 id="help-topic"></h3>
+  <p id="help-text" aria-live="polite"></p>
+  <div id="help-boards" class="pair"></div>
+  <div class="arrows" role="group" aria-label="Move Sun and Moon in this example">
+    <button type="button" data-dir="left">Left</button>
+    <button type="button" data-dir="up">Up</button>
+    <button type="button" data-dir="down">Down</button>
+    <button type="button" data-dir="right">Right</button>
+  </div>
+  <div class="row">
+    <button type="button" id="help-back">Back</button>
+    <button type="button" id="help-next" class="primary">Next</button>
+  </div>
+</dialog>
+
+<noscript>Two at Once needs JavaScript to run.</noscript>
+<script>/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
