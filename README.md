@@ -21,9 +21,12 @@ Edit `src/`, then run `npm run build`, which writes the finished pages to `docs/
 
 | Path | What it is |
 | --- | --- |
-| `src/games.json` | The genres and games on the home page. A game with `"ready": false` shows as coming soon |
+| `src/games.json` | The genres and games on the home page. A game with `"ready": false` shows as coming soon. One with `"rules": "tatham"` is credited to Simon Tatham's collection on the License page |
 | `src/home/` | The home page, and `sw.js`, which keeps all the games available offline |
 | `src/<game>/` | One game: `engine.js` (rules only), `app.js`, `style.css`, `index.html` |
+| `src/report/`, `src/contact/`, `src/license/` | The pages behind the links at the bottom of the home page and every game's start page. The build adds the links, to new games too, below `<div id="levels"></div>` |
+| `src/site.json` | The email address for bug reports and contact |
+| `src/shared/` | The style and script of those pages and links |
 | `src/icons/<game>.svg` | Its picture on the home page |
 | `docs/` | The finished pages, as served by GitHub Pages |
 
@@ -37,3 +40,7 @@ node tests/webdriver.mjs safari           # real Safari, on a Mac
 ```
 
 GitHub runs all of these on every push, on Linux, Windows and macOS, including Safari in the iPhone Simulator.
+
+## Credits
+
+Made by Dhakshina with Claude. Black Box follows the rules in [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/), whose licence is in [`src/license/simon-tatham-puzzles.txt`](src/license/simon-tatham-puzzles.txt).
