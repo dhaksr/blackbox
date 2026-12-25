@@ -19,7 +19,8 @@
   {
     "genre": "Arcade",
     "games": [
-      { "id": "jelly-fleet", "name": "Jelly Fleet", "text": "Pop the space jellies before they land", "ready": true }
+      { "id": "jelly-fleet", "name": "Jelly Fleet", "text": "Pop the space jellies before they land", "ready": true },
+      { "id": "last-lighthouse", "name": "Last Lighthouse", "text": "Guide the ships in with a single beam", "ready": true }
     ]
   }
 ]

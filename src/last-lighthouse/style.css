@@ -1,0 +1,115 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f3efe6; --card: #fffdf8; --ink: #22242a; --soft: #5d5f66; --line: #cbc4b4;
+  --accent: #1f5f8b; --accent-ink: #fff; --sea: #10263a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191b20; --card: #23262d; --ink: #f0ede6; --soft: #b0b2ba; --line: #454954;
+    --accent: #8cc8f0; --accent-ink: #10212e; --sea: #0b1a29;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+/* No pull-to-refresh or bounce while turning the beam. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+h1 { font-size: 1.25rem; margin: 0 auto; white-space: nowrap; }
+h2 { font-size: 1.25rem; margin: 0 0 8px; }
+p { margin: 0; }
+
+button {
+  font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; min-height: 44px; padding: 6px 14px; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) {
+  button:not(:disabled):hover { filter: brightness(1.08); }
+}
+.row { display: flex; gap: 8px; }
+.row button { flex: 1; }
+
+#home { max-width: 420px; margin: 0 auto; padding: 20px 16px; text-align: center; }
+#all-games { display: flex; align-items: center; gap: 5px; width: max-content; min-height: 44px; margin-top: -12px; color: var(--accent); font-weight: 600; text-decoration: none; }
+#home h1 { font-size: 2rem; margin: 4px 0; }
+#home h2 { margin: 22px 0 4px; }
+#home > button { width: 100%; min-height: 52px; margin-top: 10px; }
+#home p { color: var(--soft); }
+#new-note:not(:empty) { margin-bottom: 8px; }
+#levels { display: grid; gap: 8px; margin-bottom: 16px; }
+#levels button { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
+#levels small { color: var(--soft); font-size: .9rem; text-align: right; }
+
+/* The whole page below the header turns the beam, so the browser must not scroll there. */
+#app { display: flex; flex-direction: column; max-width: 1000px; margin: 0 auto; padding: 8px 8px 0; min-height: 100vh; }
+#play {
+  position: relative; flex: 1; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+canvas { display: block; background: var(--sea); border-radius: 12px; touch-action: none; }
+/* The sea is 160 wide and 200 high. */
+#field { --w: max(200px, min(100vw - 16px, (100vh - 220px) * .8, 560px)); width: var(--w); height: calc(var(--w) * 1.25); margin: 0 auto; }
+@supports (height: 100dvh) {
+  #app { min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  #field { --w: max(200px, min(100vw - 16px, (100dvh - 220px) * .8, 560px)); }
+}
+#panel { max-width: 560px; margin: 8px auto 0; }
+#counts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; color: var(--soft); margin-bottom: 8px; }
+#counts b { color: var(--ink); font-variant-numeric: tabular-nums; }
+#hint { margin-top: 8px; padding-bottom: 8px; color: var(--soft); font-size: .95rem; text-align: center; }
+#status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#end {
+  position: absolute; z-index: 2; left: 50%; top: 40%; transform: translate(-50%, -50%);
+  width: min(320px, calc(100% - 24px)); padding: 18px; text-align: center;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 6px 30px #0008;
+}
+#end p { margin: 4px 0 14px; }
+
+dialog {
+  border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink);
+  width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 18px;
+}
+dialog:focus { outline: none; }
+dialog::backdrop { background: #000a; }
+#help-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+#help-head h2 { margin: 0 auto 0 0; }
+#help-close { width: 44px; padding: 0; }
+#help-step { color: var(--soft); font-size: .9rem; }
+#help-topic { font-size: 1.05rem; margin: 0 0 4px; }
+#help-text { min-height: 5.6em; margin-bottom: 12px; }
+#help-field { --w: min(320px, 100vw - 78px); width: var(--w); height: calc(var(--w) * .625); margin: 0 auto 16px; }
+
+@media (min-width: 860px), (orientation: landscape) and (max-height: 520px) and (min-width: 480px) {
+  #play { display: flex; justify-content: center; align-items: flex-start; gap: 24px; }
+  #field { --w: max(180px, min(100vw - 300px, (100vh - 76px) * .8, 640px)); margin: 0; flex: none; }
+  #panel { flex: 0 1 240px; margin: 0; }
+  #counts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 1.05rem; margin-bottom: 12px; }
+  #hint { text-align: left; }
+  #end { top: 50%; }
+  @supports (height: 100dvh) {
+    #field { --w: max(180px, min(100vw - 300px, (100dvh - 76px) * .8, 640px)); }
+  }
+}
+/* A phone on its side: the practice sea goes beside the words. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 480px) {
+  #dlg-help { width: min(640px, calc(100vw - 24px)); }
+  #dlg-help[open] { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto 1fr auto; column-gap: 16px; }
+  #help-head { grid-column: 1 / 3; }
+  #help-field { --w: min(280px, 100vw - 300px); grid-area: 2 / 1 / 5 / 2; margin: 0; }
+  #help-topic, #help-text, #dlg-help .row { grid-column: 2; }
+}
+@media (max-width: 380px) {
+  header { gap: 4px; }
+  header button { padding: 6px 7px; font-size: .9rem; white-space: nowrap; }
+  h1 { font-size: 1.05rem; }
+  #counts { font-size: .85rem; gap: 2px 6px; }
+}
