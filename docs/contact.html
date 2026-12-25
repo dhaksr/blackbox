@@ -82,7 +82,7 @@ textarea { min-height: 130px; resize: vertical; }
 <script>
 (function () {
   'use strict';
-  var GAMES = {"2048":"2048","black-box":"Black Box","rule-breaker":"Rule Breaker","liars-grid":"Liar's Grid","jelly-fleet":"Jelly Fleet","last-lighthouse":"Last Lighthouse"};
+  var GAMES = {"2048":"2048","black-box":"Black Box","rule-breaker":"Rule Breaker","liars-grid":"Liar's Grid","tracks":"Tracks","jelly-fleet":"Jelly Fleet","last-lighthouse":"Last Lighthouse"};
   // Never written out in full, in the page or in its links, to keep it from spammers.
   var HOST = ['gmail', 'com'].join('.');
   var EMAIL = 'support.blackbox12' + String.fromCharCode(64) + HOST;
@@ -100,7 +100,7 @@ textarea { min-height: 130px; resize: vertical; }
   function report() {
     return 'What happened:\n' + $('what').value.trim() + '\n\n' +
       'Where: ' + $('game').value + '\n' +
-      'Version: badb796796\n' +
+      'Version: a9deb93916\n' +
       'Browser: ' + navigator.userAgent + '\n' +
       'Window: ' + innerWidth + ' x ' + innerHeight + '\n';
   }

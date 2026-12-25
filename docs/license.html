@@ -74,7 +74,7 @@ textarea { min-height: 130px; resize: vertical; }
   <h2>Who made these games</h2>
   <p>Offline Games is made by Dhakshina, together with Claude, an AI made by Anthropic.</p>
   <h2>Ideas we have used</h2>
-  <p>Thank you to Simon Tatham and the contributors to <a href="https://www.chiark.greenend.org.uk/~sgtatham/puzzles/">Simon Tatham's Portable Puzzle Collection</a>. These games follow the rules of the versions in that collection, with code we wrote ourselves: Black Box.</p>
+  <p>Thank you to Simon Tatham and the contributors to <a href="https://www.chiark.greenend.org.uk/~sgtatham/puzzles/">Simon Tatham's Portable Puzzle Collection</a>. These games follow the rules of the versions in that collection, with code we wrote ourselves: Black Box, Tracks.</p>
   <h2>Licence of the Portable Puzzle Collection</h2>
   <div class="legal">
     <p>This software is copyright (c) 2004-2024 Simon Tatham.</p>
@@ -104,7 +104,7 @@ SOFTWARE.</p>
 <script>
 (function () {
   'use strict';
-  var GAMES = {"2048":"2048","black-box":"Black Box","rule-breaker":"Rule Breaker","liars-grid":"Liar's Grid","jelly-fleet":"Jelly Fleet","last-lighthouse":"Last Lighthouse"};
+  var GAMES = {"2048":"2048","black-box":"Black Box","rule-breaker":"Rule Breaker","liars-grid":"Liar's Grid","tracks":"Tracks","jelly-fleet":"Jelly Fleet","last-lighthouse":"Last Lighthouse"};
   // Never written out in full, in the page or in its links, to keep it from spammers.
   var HOST = ['gmail', 'com'].join('.');
   var EMAIL = 'support.blackbox12' + String.fromCharCode(64) + HOST;
@@ -122,7 +122,7 @@ SOFTWARE.</p>
   function report() {
     return 'What happened:\n' + $('what').value.trim() + '\n\n' +
       'Where: ' + $('game').value + '\n' +
-      'Version: badb796796\n' +
+      'Version: a9deb93916\n' +
       'Browser: ' + navigator.userAgent + '\n' +
       'Window: ' + innerWidth + ' x ' + innerHeight + '\n';
   }
