@@ -1,6 +1,6 @@
 /* Keeps a copy of every game so that they open without internet. */
-const CACHE = 'offline-games-12e926e64e';
-const FILES = ['./', 'black-box.html', 'rule-breaker.html', 'liars-grid.html', 'two-at-once.html', '2048.html', 'jelly-fleet.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'offline-games-d380516b09';
+const FILES = ['./', 'black-box.html', 'rule-breaker.html', 'liars-grid.html', 'two-at-once.html', '2048.html', 'jelly-fleet.html', 'last-lighthouse.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE)

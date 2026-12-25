@@ -10,6 +10,7 @@ Small games in the browser, for phones and computers, that work without internet
 | Puzzles | Two at Once | One swipe moves Sun and Moon, each in their own maze. Walls stop one and not the other. Get both home after the same swipe, with neither in a hole. On hard, Moon swaps left and right |
 | Numbers | 2048 | Slide all the tiles; equal numbers join. New tiles are 2 (nine in ten) or 4. Easy is 5 × 5 and Medium 4 × 4, both to 2048; Hard is 3 × 3, to 256 |
 | Arcade | Jelly Fleet | Steer, fire and pop the fleet before it lands. Three levels, endless waves, a queen every fifth |
+| Arcade | Last Lighthouse | Turn one beam. Ships in the light sail home, ships in the dark drift onto the rocks, and pirates must be kept dark. Three levels, endless nights, a storm every fifth |
 
 ## Play
 
