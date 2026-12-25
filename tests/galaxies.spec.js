@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test';
 const DOTS = [64, 20, 25, 67, 70];
 const ANSWER = [1, 1, 1, 2, 2, 1, 1, 1, 2, 2, 1, 1, 1, 2, 2, 0, 0, 3, 4, 4, 0, 0, 3, 4, 4];
 const START = [-1, -1, -1, -1, -1, -1, 1, -1, 2, 2, -1, -1, -1, -1, -1, 0, 0, 3, 4, 4, 0, 0, 3, 4, 4];
-const base = { v: 1, level: 'easy', dots: DOTS, answer: ANSWER, cells: START, past: [], moves: 1, hints: 0, state: 'playing' };
+const base = { v: 2, coach: 0, level: 'easy', dots: DOTS, answer: ANSWER, cells: START, past: [], moves: 1, hints: 0, state: 'playing' };
 
 const errors = new WeakMap();
 test.beforeEach(({ page }) => {
@@ -20,14 +20,16 @@ test.beforeEach(({ page }) => {
 test.afterEach(({ page }) => { expect(errors.get(page)).toEqual([]); });
 
 /** Opens the game with chosen storage; the seed is only written once. */
-async function open(page, game = base) {
-  await page.addInitScript((g) => {
+async function open(page, game = base, best = null) {
+  await page.addInitScript(([g, best]) => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
     if (g !== null) localStorage.setItem('galaxies.game', typeof g === 'string' ? g : JSON.stringify(g));
-  }, game);
+    if (best) localStorage.setItem('galaxies.best', JSON.stringify(best));
+  }, [game, best]);
   await page.goto('./galaxies.html');
 }
+const PLAYED = { easy: { won: 1, alone: 0 } }; // no longer guided
 async function play(page, game = base) {
   await open(page, game);
   await page.locator('#continue').click();
@@ -55,21 +57,22 @@ test('opens on its own start page, and How to play goes forward and back', async
   await expect(help).toBeFocused();
   await expect(page.locator('#help-back')).toBeDisabled();
   await drag(page, [5, 6], '#help-board');
-  await expect(says).toContainText('joined by itself');
-  await tap(page, next);
-  await tap(page, cell(page, 1, '#help-board'));
-  await expect(says).toContainText('Start at a dot');
-  await tap(page, cell(page, 5, '#help-board'));
-  await tap(page, cell(page, 1, '#help-board'));
-  await expect(says).toContainText('opposite joined again');
+  await expect(says).toContainText('opposite side got its colour too');
   await tap(page, next);
   await tap(page, cell(page, 6, '#help-board'));
-  await expect(says).toContainText('Gone');
+  await expect(says).toContainText('Tap a dot first');
+  await tap(page, cell(page, 5, '#help-board'));
+  await expect(page.locator('#help-board .can')).toHaveCount(2);
+  await expect(says).toContainText('its opposite is taken');
+  await tap(page, cell(page, 6, '#help-board'));
+  await expect(says).toContainText('Right.');
   await tap(page, next);
   await tap(page, page.locator('#help-back'));
-  await expect(page.locator('#help-topic')).toHaveText('Take a square back');
+  await expect(page.locator('#help-topic')).toHaveText('Both sides need room');
   await tap(page, next);
-  await drag(page, [1, 0], '#help-board');
+  await tap(page, cell(page, 1, '#help-board'));
+  await tap(page, cell(page, 0, '#help-board'));
+  await expect(says).toContainText('Now the rest');
   await drag(page, [9, 8, 4], '#help-board');
   await tap(page, cell(page, 12, '#help-board'));
   await expect(says).toContainText('Solved!');
@@ -101,15 +104,35 @@ test('a very fast drag misses no square', async ({ page }) => {
   expect((await cells(page)).slice(0, 3)).toEqual([1, 1, 1]);
 });
 
-test('a refused square is explained, and a drag is undone in one go', async ({ page }) => {
+test('a new player is shown the first three moves, which are not hints', async ({ page }) => {
+  await open(page, null);
+  await tap(page, page.locator('[data-level="medium"]'));
+  for (const says of ['The aim: colour every square', 'opposite square got its colour too', 'only one dot can reach']) {
+    await expect(page.locator('#status')).toContainText(says);
+    await page.locator('#board .glow').click();
+  }
+  await expect(page.locator('#board .glow')).toHaveCount(0);
+  await expect(page.locator('#counts')).not.toContainText('Hints');
+});
+
+test('a drag is undone in one go', async ({ page }) => {
   await play(page);
   await drag(page, [6, 7, 2]);
-  await drag(page, [8, 7]); // its opposite would be off the grid
-  await expect(page.locator('#status')).toContainText('off the grid');
-  expect((await cells(page))[7]).toBe(1);
+  expect((await cells(page))[2]).toBe(1);
   await tap(page, page.locator('#undo'));
   expect(await cells(page)).toEqual(START);
   await expect(page.locator('#undo')).toBeDisabled();
+});
+
+test('refused squares are explained, and coloured ones are never taken over', async ({ page }) => {
+  await play(page);
+  await drag(page, [8, 7]);
+  await expect(page.locator('#status')).toContainText('off the grid');
+  await tap(page, cell(page, 12));
+  await expect(page.locator('#status')).toContainText('in one piece');
+  await drag(page, [6, 7]);
+  await drag(page, [8, 7]);
+  expect((await cells(page))[7]).toBe(1);
 });
 
 test('tapping takes a pair back, and Clear can be undone', async ({ page }) => {
@@ -125,13 +148,40 @@ test('tapping takes a pair back, and Clear can be undone', async ({ page }) => {
   expect((await cells(page))[5]).toBe(1);
 });
 
-test('squares not joined to their dot are striped', async ({ page }) => {
+test('only squares with room light up, and pieces cut off go too', async ({ page }) => {
   await play(page);
   await tap(page, cell(page, 6));
-  await tap(page, cell(page, 0));
-  await expect(page.locator('#board .loose')).toHaveCount(2);
+  await expect(page.locator('#board .can')).toHaveCount(4);
+  for (const c of [1, 0]) await tap(page, cell(page, c));
   await tap(page, cell(page, 1));
-  await expect(page.locator('#board .loose')).toHaveCount(0);
+  expect(await cells(page)).toEqual(START);
+});
+
+test('says so when no colour can grow', async ({ page }) => {
+  // Starts a new game with a wrong move and plays on until nothing fits, all but the last move.
+  await open(page, null, PLAYED);
+  await tap(page, page.locator('[data-level="medium"]'));
+  await page.evaluate(() => {
+    const G = window.Galaxies, g = JSON.parse(localStorage.getItem('galaxies.game')), all = [...g.cells.keys()];
+    let cells = g.cells, last = null;
+    for (let more = true; more;) {
+      more = false;
+      for (let i = 0; i < g.dots.length; i++) {
+        const c = all.find((c) => !G.blocked(7, g.dots, cells, i, c) && (g.answer[c] !== i || last));
+        if (c === undefined) continue;
+        last = cells.slice();
+        G.add(7, g.dots, cells, i, c);
+        window.lastMove = [G.core(7, g.dots[i])[0], c];
+        more = true;
+      }
+    }
+    localStorage.setItem('galaxies.game', JSON.stringify({ ...g, cells: last, moves: 1 }));
+    sessionStorage.setItem('lastMove', JSON.stringify(window.lastMove));
+  });
+  await page.reload();
+  await tap(page, page.locator('#continue'));
+  for (const c of await page.evaluate(() => JSON.parse(sessionStorage.getItem('lastMove')))) await tap(page, cell(page, c));
+  await expect(page.locator('#status')).toContainText('Stuck?');
 });
 
 test('giving up shows the answer', async ({ page }) => {
@@ -144,20 +194,20 @@ test('giving up shows the answer', async ({ page }) => {
 });
 
 test('a hint first points out a wrong square', async ({ page }) => {
-  await open(page, null);
+  await open(page, null, PLAYED);
   await tap(page, page.locator('[data-level="medium"]'));
   const [dot, wrong] = await page.evaluate(() => {
     const G = window.Galaxies, g = JSON.parse(localStorage.getItem('galaxies.game'));
     for (let c = 0; c < 49; c++) {
       for (let i = 0; i < g.dots.length; i++) {
-        if (g.cells[c] < 0 && g.answer[c] !== i && !G.blocked(7, g.dots, i, c)) return [G.core(7, g.dots[i])[0], c];
+        if (g.answer[c] !== i && !G.blocked(7, g.dots, g.cells, i, c)) return [G.core(7, g.dots[i])[0], c];
       }
     }
   });
   await tap(page, cell(page, dot));
   await tap(page, cell(page, wrong));
   await tap(page, page.locator('#hint'));
-  await expect(page.locator('#status')).toContainText('wrong galaxy');
+  await expect(page.locator('#status')).toContainText('wrong colour');
   await tap(page, page.locator('#hint')); // the same hint is not counted twice
   await expect(page.locator('#counts')).toContainText('Hints: 1');
   await tap(page, page.locator('#board .glow'));
@@ -166,17 +216,17 @@ test('a hint first points out a wrong square', async ({ page }) => {
 
 for (const level of ['easy', 'medium', 'hard']) {
   test(`hints alone solve a new ${level} game`, async ({ page }) => {
-    await open(page, null);
+    await open(page, null, PLAYED);
     await tap(page, page.locator(`[data-level="${level}"]`));
     for (let i = 0; i < 81 && await page.locator('#hint').isVisible(); i++) {
       await page.locator('#hint').click();
       await page.locator('#board .glow').click();
     }
-    await expect(page.locator('#status')).toHaveText('Solved! Every dot has its galaxy.');
+    await expect(page.locator('#status')).toHaveText('Solved! Every square has its colour.');
   });
 
   test(`${level} fits the screen with squares big enough to tap`, async ({ page }) => {
-    await open(page, null);
+    await open(page, null, PLAYED);
     await tap(page, page.locator(`[data-level="${level}"]`));
     await tap(page, page.locator('#hint'));
     const m = await page.evaluate(() => {
@@ -240,6 +290,7 @@ test('works when the browser blocks storage', async ({ page }) => {
   });
   await page.goto('./galaxies.html');
   await tap(page, page.locator('[data-level="easy"]'));
+  for (let i = 0; i < 3; i++) await page.locator('#board .glow').click();
   await tap(page, page.locator('#hint'));
   await expect(page.locator('#counts')).toContainText('Hints: 1');
 });

@@ -55,30 +55,40 @@
     return cells;
   }
 
-  /** Why square c cannot join galaxy g: 'edge', 'dot', or '' if it can. */
-  function blocked(n, dots, g, c) {
-    var m = mirror(n, dots[g], c), fixed = start(n, dots);
-    if (m < 0) return 'edge';
-    return (fixed[c] >= 0 && fixed[c] !== g) || (fixed[m] >= 0 && fixed[m] !== g) ? 'dot' : '';
+  /**
+   * Why square c cannot join galaxy g now: 'taken', 'edge' or 'dot' (its
+   * opposite is off the grid, or taken), 'far' (it does not touch the galaxy),
+   * or '' if it can. So a galaxy is always in one piece.
+   */
+  function blocked(n, dots, cells, g, c) {
+    var m = mirror(n, dots[g], c);
+    if (cells[c] >= 0) return 'taken';
+    if (!sides(n, c).some(function (s) { return cells[s] === g; })) return 'far';
+    return m < 0 ? 'edge' : cells[m] >= 0 ? 'dot' : '';
   }
 
-  /** Takes square c, and its opposite, out of its galaxy. Changes `cells`. */
+  /** Puts square c, and its opposite, in galaxy g. Changes `cells`. */
+  function add(n, dots, cells, g, c) {
+    if (blocked(n, dots, cells, g, c)) return false;
+    cells[c] = cells[mirror(n, dots[g], c)] = g;
+    return true;
+  }
+
+  /** Takes out square c, its opposite, and whatever that cuts off from the dot. */
   function remove(n, dots, cells, c) {
     var g = cells[c];
     if (g < 0 || core(n, dots[g]).indexOf(c) >= 0) return false;
     cells[mirror(n, dots[g], c)] = -1;
     cells[c] = -1;
+    loose(n, dots, cells).forEach(function (l) { cells[l] = -1; });
     return true;
   }
 
-  /** Puts square c, and its opposite, in galaxy g. Changes `cells`. */
-  function add(n, dots, cells, g, c) {
-    if (cells[c] === g || blocked(n, dots, g, c)) return false;
-    var m = mirror(n, dots[g], c);
-    remove(n, dots, cells, c);
-    remove(n, dots, cells, m);
-    cells[c] = cells[m] = g;
-    return true;
+  /** Whether any galaxy can still grow. */
+  function canGrow(n, dots, cells) {
+    return dots.some(function (d, g) {
+      return cells.some(function (v, c) { return !blocked(n, dots, cells, g, c); });
+    });
   }
 
   /** Squares joined to dot d by squares for which ok(c) is true. */
@@ -93,7 +103,7 @@
     return seen;
   }
 
-  /** Squares in a galaxy but not joined to its dot yet. */
+  /** Squares in a galaxy but not joined to its dot. */
   function loose(n, dots, cells) {
     var out = [];
     dots.forEach(function (d, g) {
@@ -116,7 +126,7 @@
     });
   }
 
-  /** Whether `cells` could come up in play: dots keep their squares, opposites match. */
+  /** Whether `cells` could come up in play: dots keep their squares, opposites match, all in one piece. */
   function soundCells(n, dots, cells) {
     if (!Array.isArray(cells) || cells.length !== n * n) return false;
     var fixed = start(n, dots);
@@ -125,11 +135,11 @@
       if (!Number.isInteger(g) || g < 0 || g >= dots.length || (fixed[c] >= 0 && fixed[c] !== g)) return false;
       var m = mirror(n, dots[g], c);
       return m >= 0 && cells[m] === g;
-    });
+    }) && !loose(n, dots, cells).length;
   }
 
   function isSolved(n, dots, cells) {
-    return cells.indexOf(-1) < 0 && soundCells(n, dots, cells) && !loose(n, dots, cells).length;
+    return cells.indexOf(-1) < 0 && soundCells(n, dots, cells);
   }
 
   // --------------------------------------------------------------- Solving
@@ -241,18 +251,16 @@
   }
 
   /**
-   * The next square that can be worked out from correct `cells`, by the easiest
+   * The next square to add that can be worked out from correct `cells`, by the easiest
    * reasoning that finds one: { cell, galaxy, tier }, or null.
    */
   function hint(n, dots, cells) {
     var found = -1;
     function stop(may) {
       found = -1;
-      // A square next to its galaxy is easier to see than one far away.
+      // Only a square that touches its galaxy can be added now.
       may.forEach(function (m, c) {
-        if (cells[c] >= 0 || !m || !single(m)) return;
-        var g = indexOfBit(m);
-        if (found < 0 || sides(n, c).some(function (s) { return cells[s] === g; })) found = c;
+        if (found < 0 && cells[c] < 0 && m && single(m) && !blocked(n, dots, cells, indexOfBit(m), c)) found = c;
       });
       return found >= 0;
     }
@@ -316,6 +324,8 @@
       var p = divide(n, random), sizes = p.dots.map(function () { return 0; });
       p.cells.forEach(function (g) { sizes[g]++; });
       if (p.dots.length > 30 || p.dots.length < n - 1 || sizes.filter(function (s) { return s === 1; }).length > lv.small) continue;
+      // Squares that touch a dot are given, so many dots leave too little to do.
+      if (start(n, p.dots).filter(function (g) { return g < 0; }).length < 2 * n + 2) continue;
       var r = solve(n, p.dots, start(n, p.dots), lv.tier);
       if (!r || !r.done) continue;
       var made = { dots: p.dots, answer: p.cells };
@@ -328,7 +338,7 @@
 
   root.Galaxies = {
     LEVELS: LEVELS, dotX: dotX, dotY: dotY, mirror: mirror, core: core, sides: sides, start: start, blocked: blocked,
-    add: add, remove: remove, loose: loose, soundDots: soundDots, soundCells: soundCells, isSolved: isSolved,
+    add: add, remove: remove, canGrow: canGrow, loose: loose, soundDots: soundDots, soundCells: soundCells, isSolved: isSolved,
     solve: solve, hint: hint, generate: generate
   };
 })(typeof window === 'undefined' ? globalThis : window);

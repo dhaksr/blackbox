@@ -41,22 +41,30 @@ test('dots sit in squares, on lines and on corners', () => {
   assert.equal(G.mirror(4, 16, 7), -1);
 });
 
-test('squares join and leave in opposite pairs', () => {
-  const cells = G.start(4, DOTS);
+test('squares join in opposite pairs, next to their galaxy', () => {
+  const cells = G.start(4, DOTS), before = cells.slice();
+  assert.equal(G.blocked(4, DOTS, cells, 1, 3), 'taken');
+  assert.equal(G.blocked(4, DOTS, cells, 1, 12), 'far');
+  assert.equal(G.blocked(4, DOTS, cells, 0, 6), 'edge');
+  assert.equal(G.blocked(4, DOTS, cells, 2, 6), 'dot');
+  assert.ok(!G.add(4, DOTS, cells, 1, 12));
+  assert.deepEqual(cells, before);
   assert.ok(G.add(4, DOTS, cells, 1, 0));
   assert.equal(cells[6], 1);
-  assert.equal(G.blocked(4, DOTS, 1, 3), 'edge');
-  assert.equal(G.blocked(4, DOTS, 2, 6), 'dot'); // its opposite touches another dot
-  assert.ok(!G.add(4, DOTS, cells, 1, 9));
   assert.ok(!G.remove(4, DOTS, cells, 9), 'a dot keeps its own square');
 });
 
-test('a square taken over takes its old opposite out too', () => {
-  const dots = [12, 10], cells = G.start(3, dots);
-  assert.ok(G.add(3, dots, cells, 1, 0));
-  assert.deepEqual(cells, [1, -1, -1, 1, 0, -1, 1, -1, -1]);
-  assert.ok(G.add(3, dots, cells, 0, 0));
-  assert.deepEqual(cells, [0, -1, -1, 1, 0, -1, -1, -1, 0]);
+test('taking a square out also takes out what it cuts off', () => {
+  const cells = G.start(4, DOTS), before = cells.slice();
+  for (const c of [8, 4]) assert.ok(G.add(4, DOTS, cells, 2, c));
+  assert.deepEqual([cells[11], cells[15]], [2, 2]);
+  assert.ok(G.remove(4, DOTS, cells, 11));
+  assert.deepEqual(cells, before);
+});
+
+test('knows when nothing can grow', () => {
+  assert.ok(G.canGrow(4, DOTS, G.start(4, DOTS)));
+  assert.ok(!G.canGrow(4, DOTS, ANSWER));
 });
 
 test('solved means full, in opposite pairs, and in one piece', () => {
@@ -64,8 +72,9 @@ test('solved means full, in opposite pairs, and in one piece', () => {
   assert.ok(!G.isSolved(4, DOTS, G.start(4, DOTS)));
   assert.equal(countAnswers(4, DOTS), 1);
   const torn = G.start(4, DOTS);
-  G.add(4, DOTS, torn, 2, 4);
+  torn[4] = torn[15] = 2;
   assert.deepEqual(G.loose(4, DOTS, torn), [4, 15]);
+  assert.ok(!G.soundCells(4, DOTS, torn));
 });
 
 test('unsound dots and cells are refused', () => {
@@ -84,6 +93,7 @@ for (const [level, count] of [['easy', 150], ['medium', 60], ['hard', 25]]) {
     for (let seed = 1; seed <= count; seed++) {
       const p = G.generate(level, random(seed));
       assert.ok(G.soundDots(n, p.dots) && G.isSolved(n, p.dots, p.answer), 'seed ' + seed);
+      assert.ok(G.start(n, p.dots).filter((g) => g < 0).length > 2 * n, 'enough to do, seed ' + seed);
       const r = G.solve(n, p.dots, G.start(n, p.dots), lv.tier);
       assert.ok(r.done, 'seed ' + seed);
       assert.deepEqual(r.may.map((m) => 31 - Math.clz32(m)), p.answer, 'seed ' + seed);

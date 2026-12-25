@@ -50,9 +50,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   background: var(--fill, transparent); box-shadow: inset 0 0 0 .5px #ffffff30; touch-action: none;
 }
 .cell:focus-visible { outline: 3px solid #ffd65c; outline-offset: -4px; z-index: 1; }
-.cell.can { background: #39415f; }
-/* Not joined to its dot yet. */
-.cell.loose { background: repeating-linear-gradient(45deg, var(--fill) 0 5px, #171b2b 5px 9px); }
+.cell.can { background: #4a5580; }
 .cell.joined { animation: joined .25s ease-out; }
 @keyframes joined { from { transform: scale(.55); } }
 .halo { fill: none; stroke: #ffd65c; animation: glow 1.2s ease-in-out infinite alternate; }
@@ -61,6 +59,9 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 .walls { fill: none; stroke: #f0ede6; stroke-width: .07; stroke-linecap: round; }
 .dot { fill: #fff; stroke: #171b2b; stroke-width: .05; }
+.link { fill: none; stroke: #ffd65c; stroke-width: .1; stroke-linecap: round; opacity: 0; animation: link 1.2s ease-in; }
+.link.bad { stroke: #ff7a6b; }
+@keyframes link { 0%, 60% { opacity: 1; } }
 .ring { fill: none; stroke: #ffd65c; stroke-width: .07; }
 .won .dot { fill: #ffd65c; }
 @media (hover: hover) {

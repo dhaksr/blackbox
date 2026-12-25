@@ -52,7 +52,7 @@
    */
   function createBoard(el, n, dots, cells, on) {
     var fixed = GX.start(n, dots), fills = colours(n, dots);
-    var buttons = [], picked = -1, extra = {}, refused = -1, drag = null, handled = false, drawn = null;
+    var buttons = [], picked = -1, extra = {}, refused = -1, link = null, drag = null, handled = false, drawn = null;
     var walls = shape('path', 'walls', {}), ring = shape('circle', 'ring', { r: .27 }), halo = shape('rect', 'halo', { width: .86, height: .86 });
     var svg = shape('svg', 'lines', { viewBox: '0 0 ' + n + ' ' + n, 'aria-hidden': 'true' });
 
@@ -70,19 +70,17 @@
     /** extra: { glow: square, over: no more changes, won } */
     function draw(next) {
       if (next) extra = next;
-      var loose = GX.loose(n, dots, cells), path = '';
+      var path = '';
       buttons.forEach(function (b, c) {
         var g = cells[c], x = c % n, y = Math.floor(c / n), says = 'empty', cls = 'cell';
         if (g >= 0) {
           b.style.setProperty('--fill', FILLS[fills[g]]);
           says = (fixed[c] === g ? 'dot ' : 'galaxy ') + (g + 1);
           if (fixed[c] === g && g === picked) says += ', picked';
-          if (has(loose, c)) { cls += ' loose'; says += ', not joined to its dot'; }
           if (drawn && drawn[c] !== g) cls += ' joined';
         } else {
           b.style.removeProperty('--fill');
-          var m = picked < 0 || extra.over ? -1 : GX.mirror(n, dots[picked], c);
-          if (m >= 0 && cells[m] < 0) cls += ' can';
+          if (picked >= 0 && !extra.over && !GX.blocked(n, dots, cells, picked, c)) { cls += ' can'; says += ', has room'; }
         }
         if (extra.glow === c) { cls += ' glow'; says += ', highlighted'; }
         if (refused === c) cls += ' no';
@@ -106,12 +104,28 @@
       drawn = cells.slice();
     }
 
+    /** A line from a square through the dot to its opposite, which soon fades. */
+    function showLink(c, bad) {
+      var m = GX.mirror(n, dots[picked], c);
+      if (link) link.remove();
+      link = null;
+      if (m < 0) return;
+      link = shape('path', bad ? 'link bad' : 'link', { d: 'M' + (c % n + .5) + ' ' + (Math.floor(c / n) + .5) +
+        'L' + (m % n + .5) + ' ' + (Math.floor(m / n) + .5) });
+      svg.insertBefore(link, walls.nextSibling);
+    }
+
     function join(c) {
-      var why = GX.blocked(n, dots, picked, c);
+      var why = GX.blocked(n, dots, cells, picked, c);
       refused = -1;
-      // Passing over another dot is no mistake worth explaining.
-      if (why && fixed[c] < 0) { refused = c; on.say(why); }
-      if (!why) GX.add(n, dots, cells, picked, c);
+      if (!why) {
+        GX.add(n, dots, cells, picked, c);
+        showLink(c, false);
+      } else if (why !== 'taken') {
+        refused = c;
+        if (why === 'dot') showLink(c, true);
+        on.say(why);
+      }
       draw();
     }
 
@@ -122,7 +136,7 @@
       if (fixed[c] >= 0) {
         picked = fixed[c];
         draw();
-        on.say('picked');
+        on.say(buttons.some(function (b) { return b.classList.contains('can'); }) ? 'picked' : 'full');
       } else if (cells[c] >= 0) {
         GX.remove(n, dots, cells, c);
         draw();
@@ -218,16 +232,18 @@
   }
 
   var SAYS = {
-    none: 'Start at a dot: drag from it, or tap it to pick it.',
-    picked: 'Picked. Drag from it, or tap the squares it should have.',
-    edge: 'That square cannot join. Its opposite, half a turn around the dot, is off the grid.',
-    dot: 'That square cannot join. Its opposite, half a turn around the dot, belongs to another dot.'
+    none: 'Tap a dot first. The squares it can colour light up.',
+    picked: 'Now tap a lit square, or drag from the dot.',
+    full: 'This dot has no room to grow right now.',
+    edge: 'Not that one: the opposite square would be off the grid.',
+    dot: 'Not that one: the opposite square already has a colour.',
+    far: 'A colour has to stay in one piece. Tap a lit square next to it.'
   };
 
   // ----------------------------------------------------------------- Game
 
   // A saved game: dots, answer and cells as in engine.js; past holds earlier
-  // cells for Undo.
+  // cells for Undo. coach is how many more moves to show to a new player.
   var game = null;
   var board = null;
   var clue = null;
@@ -236,12 +252,12 @@
 
   /** A saved game may be damaged or from another version: use it only if sound. */
   function validGame(g) {
-    if (!g || typeof g !== 'object' || g.v !== 1) return false;
+    if (!g || typeof g !== 'object' || g.v !== 2) return false;
     var lv = Object.prototype.hasOwnProperty.call(LEVELS, g.level) && LEVELS[g.level];
     return !!lv && GX.soundDots(lv.n, g.dots) && Array.isArray(g.answer) && GX.isSolved(lv.n, g.dots, g.answer) &&
       GX.soundCells(lv.n, g.dots, g.cells) && Array.isArray(g.past) && g.past.length <= UNDOS &&
       g.past.every(function (p) { return GX.soundCells(lv.n, g.dots, p); }) &&
-      isCount(g.moves) && isCount(g.hints) && has(['playing', 'won', 'shown'], g.state);
+      isCount(g.moves) && isCount(g.coach) && isCount(g.hints) && has(['playing', 'won', 'shown'], g.state);
   }
 
   function show(g) {
@@ -256,11 +272,28 @@
   function newGame(level) {
     var p = GX.generate(level);
     show({
-      v: 1, level: level, dots: p.dots, answer: p.answer, cells: GX.start(LEVELS[level].n, p.dots), past: [],
-      moves: 0, hints: 0, state: 'playing'
+      v: 2, level: level, dots: p.dots, answer: p.answer, cells: GX.start(LEVELS[level].n, p.dots), past: [],
+      moves: 0, hints: 0, coach: Object.keys(records()).length ? 0 : COACH.length, state: 'playing'
     });
     view('game');
-    render('Drag from a dot to grow its galaxy. The opposite square joins by itself.');
+    if (!coach()) render('Colour every square. Tap a dot to see where it can grow.');
+  }
+
+  var COACH = [
+    'The aim: colour every square. Only the ringed dot can reach the glowing square, so tap it.',
+    'The opposite square got its colour too: every colour is the same on both sides of its dot. Tap the next one.',
+    'Always look for squares that only one dot can reach, like this one. Tap it.'
+  ];
+
+  /** Shows a new player the next move. These do not count as hints. */
+  function coach() {
+    if (!game.coach) return false;
+    var text = COACH[COACH.length - game.coach--];
+    clue = findHint();
+    if (!clue) return false;
+    board.pick(clue.galaxy);
+    render(clue.galaxy < 0 ? clue.text : text);
+    return true;
   }
 
   /** Switches between the start page and the game. */
@@ -275,7 +308,7 @@
   function render(message) {
     var over = game.state !== 'playing';
     board.draw({ glow: clue ? clue.cell : -1, over: over, won: game.state === 'won' });
-    var counts = [['Galaxies', game.dots.length], ['Squares left', left()]];
+    var counts = [['Squares left', left()]];
     if (game.hints) counts.push(['Hints', game.hints]);
     $('counts').replaceChildren.apply($('counts'), counts.map(function (c) {
       var s = document.createElement('span'), b = document.createElement('b');
@@ -302,7 +335,9 @@
     remember(before);
     var n = LEVELS[game.level].n;
     if (GX.isSolved(n, game.dots, game.cells)) { win(); return; }
-    render(told ? undefined : left() ? '' : 'Every square is taken, but the striped ones are not joined to their dot.');
+    if (coach()) return;
+    if (!GX.canGrow(n, game.dots, game.cells)) render('Stuck? A colour went the wrong way. Tap coloured squares to take them back, or tap "Hint".');
+    else render(told ? undefined : '');
   }
 
   function setCells(cells) {
@@ -317,7 +352,7 @@
     if (!game.hints) b.alone++;
     best[game.level] = b;
     store(BEST, best);
-    render(game.hints ? 'Solved! Every dot has its galaxy.' : 'Solved without a hint! Every dot has its galaxy.');
+    render(game.hints ? 'Solved! Every square has its colour.' : 'Solved without a hint! Every square has its colour.');
   }
 
   function records() {
@@ -333,14 +368,14 @@
     var n = LEVELS[game.level].n;
     for (var c = 0; c < n * n; c++) {
       if (game.cells[c] >= 0 && game.cells[c] !== game.answer[c]) {
-        return { cell: c, galaxy: -1, text: 'The glowing square is in the wrong galaxy. Tap it to take it out.' };
+        return { cell: c, galaxy: -1, text: 'The glowing square has the wrong colour. Tap it to take it back.' };
       }
     }
     var h = GX.hint(n, game.dots, game.cells);
     return h && { cell: h.cell, galaxy: h.galaxy, text: [
-      'Only the ringed dot can have the glowing square. No other dot has room for it and its opposite.',
-      'The glowing square goes with the ringed dot, or a galaxy could not stay in one piece.',
-      'Try any other dot for the glowing square, and soon something no longer fits. So it goes with the ringed dot.'
+      'Only the ringed dot can reach the glowing square. Tap it.',
+      'The glowing square goes with the ringed dot, or a colour would be cut off. Tap it.',
+      'Any other dot here leads to a dead end a few steps later. Tap the glowing square.'
     ][h.tier - 1] };
   }
 
@@ -377,37 +412,33 @@
     game.state = 'shown';
     game.past = [];
     clue = null;
-    render('Here is the answer. Give any galaxy half a turn around its dot and it looks the same.');
+    render('Here is the answer. Every colour is the same on both sides of its dot.');
   }
 
   // -------------------------------------------------------------- Tutorial
 
-  // Each step is a 4 by 4 grid. `also` lists squares already taken, as
-  // [galaxy, square]; `done` is said once `test` is true of the cells.
+  // Each step is a 4 by 4 grid. `pick` is the dot picked at the start; `after`
+  // is said once the glowing square is coloured, `done` once `test` is true.
   var HELP = [
-    { title: 'Grow a galaxy', dots: [16], also: [], glow: 6,
-      text: 'Every dot is the middle of a galaxy. Drag from the dot to the glowing square.',
+    { title: 'Colour every square', dots: [16], pick: 0, glow: 6,
+      text: 'Colour spreads out from the dots. Drag from the dot to the glowing square, or tap it.',
       test: function (g) { return g[6] === 0; },
-      done: 'The opposite square joined by itself. That is the rule: a galaxy looks the same when you turn it upside down around its dot.' },
-    { title: 'Dots can sit on a line', dots: [17], also: [], glow: 1,
-      text: 'This dot is between two squares, so it has both. You can also tap: first the dot, then the glowing square.',
-      test: function (g) { return g[1] === 0; },
-      done: 'Its opposite joined again, half a turn around the dot. Lighter squares show where the picked dot has room.' },
-    { title: 'Take a square back', dots: [16, 41], also: [[0, 6], [0, 1]], glow: 6,
-      text: 'Tap a coloured square to take it and its opposite back. Try the glowing one.',
-      test: function (g) { return g[6] < 0; },
-      done: 'Gone. "Undo" also takes back your last move, whatever it was.' },
-    { title: 'Fill the whole grid', dots: [5, 9, 31, 45], also: [], glow: -1,
-      text: 'Your turn. Every square belongs to one dot, and every galaxy is in one piece. Stripes mean that a square is not joined to its dot yet.',
+      done: 'The square on the opposite side got its colour too. A colour is always the same on both sides of its dot.' },
+    { title: 'Both sides need room', dots: [16, 30], pick: -1, glow: 6,
+      text: 'Tap the upper dot. The square above it stays dark, because its opposite is taken. The lit squares have room: tap the glowing one.',
+      test: function (g) { return g[6] === 0; },
+      done: 'Right. Tap a coloured square to take it and its opposite back.' },
+    { title: 'Which dot does it belong to?', dots: [5, 9, 31, 45], pick: -1, glow: 0,
+      text: 'Now finish this one. Look for squares that only one dot can reach. The corner is out of reach for all but the red dot: tap that dot, then the corner.',
       test: function (g) { return GX.isSolved(4, [5, 9, 31, 45], g); },
-      done: 'Solved! There is always exactly one answer, and you never need to guess. If you are stuck, tap "Hint".' }
+      after: 'Good. Now the rest: colour every square.',
+      done: 'Solved! That is the whole game. There is always one answer, and "Hint" helps when you are stuck.' }
   ];
   var helpAt = 0;
 
   function showHelp(i) {
     helpAt = i;
     var h = HELP[i], n = 4, done = false, cells = GX.start(n, h.dots);
-    h.also.forEach(function (a) { GX.add(n, h.dots, cells, a[0], a[1]); });
     $('help-back').disabled = i === 0;
     $('help-step').textContent = (i + 1) + ' of ' + HELP.length;
     $('help-topic').textContent = h.title;
@@ -416,11 +447,12 @@
     var b = createBoard($('help-board'), n, h.dots, cells, {
       change: function () {
         done = done || h.test(cells);
-        $('help-text').textContent = done ? h.done : h.text;
-        b.draw({ glow: done ? -1 : h.glow, over: done && i === HELP.length - 1, won: done && i === HELP.length - 1 });
+        $('help-text').textContent = done ? h.done : h.after && cells[h.glow] >= 0 ? h.after : h.text;
+        b.draw({ glow: done || (h.after && cells[h.glow] >= 0) ? -1 : h.glow, over: done && i === HELP.length - 1, won: done && i === HELP.length - 1 });
       },
-      say: function (what) { if (!done) $('help-text').textContent = SAYS[what]; }
+      say: function (what) { if (!done) $('help-text').textContent = what === 'picked' ? h.text : SAYS[what]; }
     });
+    b.pick(h.pick);
     b.draw({ glow: h.glow });
   }
 

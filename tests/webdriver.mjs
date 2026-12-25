@@ -246,7 +246,7 @@ try {
   step("Liar's Grid opens, gives a hint and keeps its game with the server off");
 
   await go(HOME + 'galaxies.html');
-  await js(`localStorage.setItem('galaxies.game', JSON.stringify({ v: 1, level: 'easy', dots: [64, 20, 25, 67, 70],
+  await js(`localStorage.setItem('galaxies.game', JSON.stringify({ v: 2, coach: 0, level: 'easy', dots: [64, 20, 25, 67, 70],
     answer: [1, 1, 1, 2, 2, 1, 1, 1, 2, 2, 1, 1, 1, 2, 2, 0, 0, 3, 4, 4, 0, 0, 3, 4, 4],
     cells: [-1, 1, 1, 2, 2, -1, 1, -1, 2, 2, 1, 1, -1, 2, 2, 0, 0, 3, 4, 4, 0, 0, 3, 4, 4], past: [], moves: 1, hints: 0, state: 'playing' }))`);
   await go(HOME + 'galaxies.html');
