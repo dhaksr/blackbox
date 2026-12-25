@@ -236,6 +236,18 @@ try {
   await seen('#end-title', /^Paused$/);
   step('Jelly Fleet opens, fires and pauses with the server off');
 
+  await go(HOME + 'last-lighthouse.html');
+  await click('[data-level="easy"]');
+  await until('the first ship is home or lost', async () => {
+    const [x, y] = await js(`const r = document.getElementById('field').getBoundingClientRect();
+      return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height * .5)]`);
+    await drag(x, y, 12, 0, 300);
+    return (await text('#score')) !== '0' || (await text('#lives')) !== '5';
+  });
+  await click('#pause');
+  await seen('#end-title', /^Paused$/);
+  step('Last Lighthouse opens, plays and pauses with the server off');
+
   await go(HOME + 'liars-grid.html');
   await click('[data-level="hard"]');
   await click('#hint');
