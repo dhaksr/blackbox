@@ -1,0 +1,146 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f3efe6; --card: #fffdf8; --ink: #22242a; --soft: #5d5f66; --line: #cbc4b4;
+  --accent: #1f5f8b; --accent-ink: #fff;
+  --open: #fffdf8; --fixed: #e4dccb; --gap: #cbc4b4; --rail: #3b4350; --wood: #b77a3c; --mark: #f09a00;
+  --good: #187a4b; --bad: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191b20; --card: #23262d; --ink: #f0ede6; --soft: #b0b2ba; --line: #454954;
+    --accent: #8cc8f0; --accent-ink: #10212e;
+    --open: #14161a; --fixed: #2f343e; --gap: #363a44; --rail: #dfe3ea; --wood: #96643a; --mark: #ffb52e; --bad: #ff7a6b; --good: #4cc38a;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#app { max-width: 1000px; margin: 0 auto; padding: 8px; }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+h1 { font-size: 1.25rem; margin: 0 auto; white-space: nowrap; }
+h2 { font-size: 1.25rem; margin: 0 0 8px; }
+p { margin: 0; }
+
+button {
+  font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; min-height: 44px; padding: 6px 14px; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Board: A's edge, n squares, then the numbers of the rows; from the top, the
+   numbers of the columns, n squares, then B's edge. */
+.board {
+  --size: max(240px, min(100vw - 8px, 100vh - 290px, 560px));
+  --u: calc(var(--size) / (var(--n) + 1.2));
+  position: relative; display: grid; width: var(--size); margin: 0 auto;
+  grid-template-columns: calc(var(--u) * .45) repeat(var(--n), var(--u)) calc(var(--u) * .75);
+  grid-template-rows: calc(var(--u) * .75) repeat(var(--n), var(--u)) calc(var(--u) * .45);
+}
+@supports (height: 100dvh) {
+  .board { --size: max(240px, min(100vw - 8px, 100dvh - 290px, 560px)); }
+}
+.cell, .count {
+  position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0;
+  display: flex; align-items: center; justify-content: center; line-height: 1;
+}
+.cell { background: var(--open); box-shadow: inset 0 0 0 .5px var(--gap); touch-action: none; -webkit-touch-callout: none; }
+.cell.fixed { background: var(--fixed); }
+.cell:focus-visible, .count:focus-visible { outline-offset: -3px; z-index: 2; }
+/* The picture must never be what a finger is on: it is replaced during a drag. */
+.cell svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sleepers { fill: none; stroke: var(--wood); stroke-width: 22; }
+.rails { fill: none; stroke: var(--rail); stroke-width: 2.6; }
+.cross { fill: none; stroke: var(--soft); stroke-width: 2.6; stroke-linecap: round; }
+.dot { fill: var(--wood); }
+.count { background: none; color: var(--ink); font-size: calc(var(--u) * .46); font-weight: 700; }
+.count.met { color: var(--good); }
+.count.met::after { content: ""; position: absolute; width: calc(var(--u) * .4); bottom: 8%; border-bottom: 2px solid var(--good); }
+.count.over { color: var(--bad); text-decoration: line-through; }
+.end { display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * .4); font-weight: 800; line-height: 1; color: var(--accent); }
+.cell.look::after, .cell.trouble::after { content: ""; position: absolute; inset: 0; background: var(--mark); opacity: .22; pointer-events: none; }
+.cell.trouble::after { background: var(--bad); }
+.cell.glow { z-index: 1; box-shadow: inset 0 0 0 4px var(--mark); animation: glow 1.2s ease-in-out infinite alternate; }
+@keyframes glow { from { box-shadow: inset 0 0 0 2px var(--mark); } to { box-shadow: inset 0 0 0 6px var(--mark); } }
+.train {
+  position: absolute; pointer-events: none; z-index: 3;
+  left: calc(var(--u) * .45); top: calc(var(--u) * .75); width: calc(var(--u) * var(--n)); height: calc(var(--u) * var(--n));
+}
+.train .car { fill: var(--accent); stroke: var(--open); stroke-width: 2; }
+.train .engine { fill: var(--bad); }
+@media (hover: hover) {
+  button:not(:disabled):hover { filter: brightness(1.08); }
+}
+
+#home { max-width: 420px; margin: 0 auto; padding: 20px 16px; text-align: center; }
+#all-games { display: flex; align-items: center; gap: 5px; width: max-content; min-height: 44px; margin-top: -12px; color: var(--accent); font-weight: 600; text-decoration: none; }
+#home h1 { font-size: 2rem; margin: 4px 0; }
+#home h2 { margin: 22px 0 4px; }
+#home > button { width: 100%; min-height: 52px; margin-top: 10px; }
+#home p { color: var(--soft); }
+#new-note:not(:empty) { margin-bottom: 8px; }
+#panel { max-width: 640px; margin: 8px auto 0; }
+#counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; color: var(--soft); font-size: .95rem; }
+#counts b { color: var(--ink); }
+#status { min-height: 2.8em; margin: 4px 0 8px; text-align: center; display: flex; align-items: center; justify-content: center; }
+#actions, .row { display: flex; gap: 8px; }
+#actions button, .row button { flex: 1; }
+#actions { margin-top: 8px; }
+#tip { color: var(--soft); font-size: .9rem; text-align: center; }
+@media (max-width: 359px) {
+  header button { padding: 6px 8px; font-size: .9rem; white-space: nowrap; }
+  h1 { font-size: 1.1rem; }
+  #counts { gap: 2px 10px; font-size: .85rem; }
+  #status { font-size: .95rem; margin: 2px 0 4px; }
+  #actions { margin-top: 4px; }
+  main .board { --size: max(240px, min(100vw - 8px, 100vh - 272px)); }
+}
+#again { width: 100%; }
+
+dialog {
+  border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink);
+  width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 18px;
+}
+dialog:focus { outline: none; }
+dialog::backdrop { background: #000a; }
+dialog p { margin-bottom: 12px; }
+#levels { display: grid; gap: 8px; margin-bottom: 16px; }
+#levels button { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
+#levels small { color: var(--soft); font-size: .9rem; text-align: right; }
+#help-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+#help-head h2 { margin: 0 auto 0 0; }
+#help-close { width: 44px; padding: 0; }
+#help-step { color: var(--soft); font-size: .9rem; }
+#help-topic { font-size: 1.05rem; margin: 0 0 4px; }
+#help-text { min-height: 5.6em; }
+#dlg-help .board { --size: min(290px, 100vw - 70px); margin-bottom: 16px; }
+
+@media (min-width: 860px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  main { display: flex; justify-content: center; align-items: center; gap: 24px; }
+  main .board { --size: max(240px, min(100vw - 320px, 100vh - 68px, 640px)); margin: 0; flex: none; }
+  #panel { flex: 0 1 300px; margin: 0; }
+  #actions { flex-direction: column; }
+  #actions button { flex: none; }
+  #status { min-height: 5.6em; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  #status { min-height: 2.8em; }
+  #actions { flex-direction: row; }
+  #actions button { flex: 1; padding: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .cell.glow { animation: none; } }
+/* On a sideways phone the lesson sits beside its board, so that no drag needs scrolling. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  #dlg-help { width: min(700px, calc(100vw - 24px)); }
+  #dlg-help[open] { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto 1fr auto; column-gap: 18px; }
+  #dlg-help > * { grid-column: 1; }
+  #dlg-help .board { --size: min(300px, 100vh - 62px); grid-column: 2; grid-row: 1 / span 4; margin: 0; align-self: center; }
+}

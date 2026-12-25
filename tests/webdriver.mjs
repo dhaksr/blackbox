@@ -272,6 +272,20 @@ try {
   await click('#continue');
   await seen('#counts', /Moves: 1.*Hints: 1/);
   step('Inertia opens, swipes, gives a hint and keeps its game with the server off');
+
+  // An easy puzzle with all but the last three squares of track laid.
+  await go(HOME + 'tracks.html');
+  await js(`const T = window.Tracks, g = { v: 1, level: 'easy', n: 6, path: [6, 7, 1, 2, 3, 9, 15, 14, 20, 26, 27, 28, 34],
+    fixed: [6, 34], marks: Array(36).fill(0), moves: 1, hints: 0, state: 'playing' };
+    g.links = T.answer(g).filter((e) => e !== T.edge(6, 26, 1) && e !== T.edge(6, 27, 1));
+    localStorage.setItem('tracks.game', JSON.stringify(g))`);
+  await go(HOME + 'tracks.html');
+  await click('#continue');
+  const [tx, ty, wide] = await js(`const r = document.querySelector('#board [data-cell="26"]').getBoundingClientRect();
+    return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2), Math.round(r.width * 2)]`);
+  await drag(tx, ty, wide, 0);
+  await seen('#status', /Solved without a hint!/);
+  step('Tracks opens and is solved by a drag with the server off');
   if (byScript) console.log('::warning::Every step passed, but this simulator lost the driver\'s taps, so a script pressed the buttons.');
 } catch (e) {
   console.error(e);
