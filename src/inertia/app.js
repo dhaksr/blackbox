@@ -289,7 +289,7 @@
       boom: 'Boom! In a game you would tap Undo. Here, just try again.' },
     { title: 'Plan ahead', grid: '*o.xo' + '.#*.x' + '*.#..' + '*.oo#' + '.xo#.', start: 1,
       text: 'Now all together: collect all the gems.',
-      done: 'Well done! On bigger boards some places have no way back, so look before you slide. If you are stuck, tap Hint.',
+      done: 'Well done! On bigger boards some places have no way back. If you are stuck, tap Hint.',
       boom: 'Boom! In a game you would tap Undo. Here, just try again.' }
   ];
   var N = 5, helpAt = 0, helpBoard = null, helpNow = null, helpTimer = 0;

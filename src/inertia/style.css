@@ -108,7 +108,7 @@ dialog p { margin-bottom: 12px; }
 #help-step { color: var(--soft); font-size: .9rem; }
 #help-topic { font-size: 1.05rem; margin: 0 0 4px; }
 #help-text { min-height: 5.6em; }
-#dlg-help .board { --size: min(260px, 100vw - 90px); margin-bottom: 16px; }
+#dlg-help .board { --size: min(260px, 100vw - 90px, 100vh - 360px); margin-bottom: 16px; }
 
 @media (min-width: 860px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
   main { display: flex; justify-content: center; align-items: center; gap: 24px; }
