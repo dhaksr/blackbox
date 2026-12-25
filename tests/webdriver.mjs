@@ -244,6 +244,17 @@ try {
   await click('#continue');
   await seen('#counts', /Hints: 1/);
   step("Liar's Grid opens, gives a hint and keeps its game with the server off");
+  await go(HOME + 'bluff-the-box.html');
+  await js(`localStorage.setItem('bluffthebox.game', JSON.stringify({ v: 1, level: 'easy', hands: [[2, 5, 5], [1, 5, 6], [2, 3, 4], [3, 4, 6]],
+    habits: ['honest', 'trusting', 'backwards'], guesses: [null, null, null], first: 3, bids: [{ p: 3, n: 5, f: 5, says: 0 }], called: false,
+    stats: [0, 1, 2, 3].map(() => ({ bids: 0, held: 0, turns: 0, calls: 0, same: 0, talkBluff: 0, talkHeld: 0, raiseBluff: 0, jumpBluff: 0, raiseHeld: 0, jumpHeld: 0 })), moves: 1 }))`);
+  await go(HOME + 'bluff-the-box.html');
+  await click('#continue');
+  await click('#call');
+  await seen('#status', /There are 3 fives, so it was a bluff. Mo loses a die/);
+  await click('#next');
+  await until('the other players answer', () => js('return !document.getElementById("next").hidden || !document.getElementById("bid").disabled'));
+  step('Bluff the Box opens and plays with the server off');
   if (byScript) console.log('::warning::Every step passed, but this simulator lost the driver\'s taps, so a script pressed the buttons.');
 } catch (e) {
   console.error(e);

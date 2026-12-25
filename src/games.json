@@ -14,7 +14,12 @@
     ]
   },
   { "genre": "Words", "games": [] },
-  { "genre": "Cards", "games": [] },
+  {
+    "genre": "Cards & dice",
+    "games": [
+      { "id": "bluff-the-box", "name": "Bluff the Box", "text": "Bluff three boxes about their hidden dice, and learn their habits", "ready": true }
+    ]
+  },
   { "genre": "Board games", "games": [] },
   {
     "genre": "Arcade",

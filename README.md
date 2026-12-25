@@ -8,6 +8,7 @@ Small games in the browser, for phones and computers, that work without internet
 | Puzzles | Rule Breaker | A secret rule accepts some rows of coloured shapes and rejects others. Try rows, work out the rule, then prove it by sorting six new rows. Easy, medium and hard pick from different sets of rules |
 | Puzzles | Liar's Grid | Minesweeper, but exactly one number in every row is one too high or too low. Open every safe square and name every liar. Every grid can be solved without guessing |
 | Numbers | 2048 | Slide all the tiles; equal numbers join. New tiles are 2 (nine in ten) or 4. Easy is 5 × 5 and Medium 4 × 4, both to 2048; Hard is 3 × 3, to 256 |
+| Cards & dice | Bluff the Box | Liar's dice against three computer players. A bid says how many dice of one number all the boxes hold; raise it or call bluff, and whoever is wrong loses a die. Each player has a secret habit, new every game. Easy has 3 dice each and 3 possible habits, Medium 4 and 5, Hard 5 and 7 |
 | Arcade | Jelly Fleet | Steer, fire and pop the fleet before it lands. Three levels, endless waves, a queen every fifth |
 
 ## Play

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bluff the Box</title>
+<meta name="description" content="A dice bluffing game against three boxes, each with a secret habit. Works offline.">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Games">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<div id="home" hidden>
+  <a id="all-games" href="index.html"><span aria-hidden="true">‹ </span>All games</a>
+  <svg viewBox="8 8 84 84" width="96" height="96" aria-hidden="true"><rect x="8" y="8" width="84" height="84" rx="10" fill="#24272f"/><path d="M20 37l54-15 3 10-54 15z" fill="#ffb52e"/><rect x="24" y="48" width="52" height="34" rx="4" fill="#e08a1e"/><circle cx="40" cy="62" r="7" fill="#fff"/><circle cx="60" cy="62" r="7" fill="#fff"/><circle cx="43" cy="62" r="3" fill="#22242a"/><circle cx="63" cy="62" r="3" fill="#22242a"/><path d="M44 75q6 3 13-2" fill="none" stroke="#22242a" stroke-width="3" stroke-linecap="round"/></svg>
+  <h1>Bluff the Box</h1>
+  <p>Bluff about hidden dice against three boxes. Each has a secret habit: spot it, and use it.</p>
+  <button type="button" id="continue" class="primary"></button>
+  <button type="button" id="home-help">How to play</button>
+  <h2>New game</h2>
+  <p id="new-note"></p>
+  <div id="levels"></div>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <button type="button" id="go-home"><span aria-hidden="true">‹ </span>Back</button>
+    <h1>Bluff the Box</h1>
+    <button type="button" id="help">How to play</button>
+  </header>
+  <main>
+    <section id="table" aria-label="The other players">
+      <div id="boxes" class="boxes"></div>
+      <p id="counts"></p>
+    </section>
+    <section id="panel" aria-label="Your dice and your move">
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="mine"><b>Your dice</b><span id="hand" class="hand"></span></div>
+      <div id="tools">
+        <div id="faces" role="group" aria-label="Number to name"></div>
+        <div id="amount" role="group" aria-label="How many dice">
+          <button type="button" id="fewer" aria-label="One fewer">−</button>
+          <span id="amount-text"></span>
+          <button type="button" id="more" aria-label="One more">+</button>
+        </div>
+        <div id="actions">
+          <button type="button" id="odds">Odds</button>
+          <button type="button" id="call">Bluff!</button>
+          <button type="button" id="bid" class="primary"></button>
+        </div>
+      </div>
+      <button type="button" id="next" class="primary" hidden></button>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg-notes" aria-labelledby="notes-title">
+  <div class="dlg-head">
+    <h2 id="notes-title"></h2>
+    <button type="button" data-close class="close" aria-label="Close notes">✕</button>
+  </div>
+  <h3>What the open boxes have shown</h3>
+  <ul id="notes-seen"></ul>
+  <h3 id="notes-ask"></h3>
+  <div id="notes-habits"></div>
+</dialog>
+
+<dialog id="dlg-help" aria-labelledby="help-title">
+  <div class="dlg-head">
+    <h2 id="help-title">How to play</h2>
+    <span id="help-step"></span>
+    <button type="button" data-close id="help-close" class="close" aria-label="Close how to play">✕</button>
+  </div>
+  <h3 id="help-topic"></h3>
+  <p id="help-text" aria-live="polite"></p>
+  <div id="help-scene">
+    <div id="help-boxes" class="boxes"></div>
+    <div id="help-mine"><b>Your dice</b><span id="help-hand" class="hand"></span></div>
+  </div>
+  <div id="help-answers" class="row"></div>
+  <div class="row">
+    <button type="button" id="help-back">Back</button>
+    <button type="button" id="help-next" class="primary">Next</button>
+  </div>
+</dialog>
+
+<noscript>Bluff the Box needs JavaScript to run.</noscript>
+<script>/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
