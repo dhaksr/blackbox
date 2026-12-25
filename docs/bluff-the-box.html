@@ -110,18 +110,6 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) {
   button:not(:disabled):hover { filter: brightness(1.08); }
 }
-@media (max-width: 359px) {
-  header button { padding: 6px 8px; font-size: .9rem; white-space: nowrap; }
-  h1 { font-size: 1.1rem; }
-  .face { height: 40px; }
-  #status { font-size: .95rem; }
-  #mine { gap: 8px; }
-  .hand .die { width: 36px; height: 36px; }
-  dialog { padding: 12px; }
-  #help-boxes { gap: 4px; }
-  #help-boxes .dice .die { width: 22px; height: 22px; }
-  .guess { font-size: .75rem; }
-}
 
 #home { max-width: 420px; margin: 0 auto; padding: 20px 16px; text-align: center; }
 #all-games { display: flex; align-items: center; gap: 5px; width: max-content; min-height: 44px; margin-top: -12px; color: var(--accent); font-weight: 600; text-decoration: none; }
@@ -180,6 +168,23 @@ dialog::backdrop { background: #000a; }
   #help-text { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .lid { transition: none; } .box.turn .pupils { animation: none; } }
+@media (max-width: 359px) {
+  header button { padding: 6px 8px; font-size: .9rem; white-space: nowrap; }
+  h1 { font-size: 1.1rem; }
+  .face { height: 40px; }
+  #status { font-size: .95rem; }
+  #mine { gap: 8px; }
+  .hand .die { width: 36px; height: 36px; }
+  dialog { padding: 10px 12px; }
+  .dlg-head { margin-bottom: 6px; padding-bottom: 6px; }
+  #help-text { min-height: 0; font-size: .95rem; margin-bottom: 6px; }
+  #help-boxes .face { height: 32px; }
+  #help-mine { margin: 6px 0; }
+  .row button { padding: 6px 4px; }
+  #help-boxes { gap: 4px; }
+  #help-boxes .dice .die { width: 22px; height: 22px; }
+  .guess { font-size: .75rem; }
+}
 </style>
 </head>
 <body>
