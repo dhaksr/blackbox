@@ -88,7 +88,7 @@ textarea { min-height: 130px; resize: vertical; }
     <button type="button" id="copy">Copy report</button>
   </div>
   <p id="status" role="status"></p>
-  <p class="note">If no email app opens, copy the report and send it to <b>support.blackbox12 AT gmail.com</b>.</p>
+  <p class="note">If no email app opens, copy the report and send it to <b>support.blackbox12 AT gmail DOT com</b>.</p>
   <p class="note">The report includes the game version, your browser and your window size, to help find the cause. You can remove them before sending.</p>
 </main>
 <script>
@@ -96,7 +96,8 @@ textarea { min-height: 130px; resize: vertical; }
   'use strict';
   var GAMES = {"2048":"2048","black-box":"Black Box","rule-breaker":"Rule Breaker","liars-grid":"Liar's Grid","jelly-fleet":"Jelly Fleet"};
   // Never written out in full, in the page or in its links, to keep it from spammers.
-  var EMAIL = ['support.blackbox12', 'gmail.com'].join(String.fromCharCode(64));
+  var HOST = ['gmail', 'com'].join('.');
+  var EMAIL = 'support.blackbox12' + String.fromCharCode(64) + HOST;
 
   function $(id) { return document.getElementById(id); }
 
@@ -111,7 +112,7 @@ textarea { min-height: 130px; resize: vertical; }
   function report() {
     return 'What happened:\n' + $('what').value.trim() + '\n\n' +
       'Where: ' + $('game').value + '\n' +
-      'Version: f3583d1e2d\n' +
+      'Version: 15791ee631\n' +
       'Browser: ' + navigator.userAgent + '\n' +
       'Window: ' + innerWidth + ' x ' + innerHeight + '\n';
   }

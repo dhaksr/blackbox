@@ -2,7 +2,8 @@
   'use strict';
   var GAMES = /*GAMES*/;
   // Never written out in full, in the page or in its links, to keep it from spammers.
-  var EMAIL = ['/*EMAIL_NAME*/', '/*EMAIL_HOST*/'].join(String.fromCharCode(64));
+  var HOST = ['/*EMAIL_HOST*/'].join('.');
+  var EMAIL = '/*EMAIL_NAME*/' + String.fromCharCode(64) + HOST;
 
   function $(id) { return document.getElementById(id); }
 

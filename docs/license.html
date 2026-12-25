@@ -106,7 +106,8 @@ SOFTWARE.</p>
   'use strict';
   var GAMES = {"2048":"2048","black-box":"Black Box","rule-breaker":"Rule Breaker","liars-grid":"Liar's Grid","jelly-fleet":"Jelly Fleet"};
   // Never written out in full, in the page or in its links, to keep it from spammers.
-  var EMAIL = ['support.blackbox12', 'gmail.com'].join(String.fromCharCode(64));
+  var HOST = ['gmail', 'com'].join('.');
+  var EMAIL = 'support.blackbox12' + String.fromCharCode(64) + HOST;
 
   function $(id) { return document.getElementById(id); }
 
@@ -121,7 +122,7 @@ SOFTWARE.</p>
   function report() {
     return 'What happened:\n' + $('what').value.trim() + '\n\n' +
       'Where: ' + $('game').value + '\n' +
-      'Version: f3583d1e2d\n' +
+      'Version: 15791ee631\n' +
       'Browser: ' + navigator.userAgent + '\n' +
       'Window: ' + innerWidth + ' x ' + innerHeight + '\n';
   }

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const read = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 const games = JSON.parse(read('games.json')).flatMap((g) => g.games).filter((g) => g.ready);
 const { emailName, emailHost } = JSON.parse(read('site.json'));
-const email = [emailName, emailHost].join('@'), shown = `${emailName} AT ${emailHost}`;
+const email = emailName + '@' + emailHost.join('.'), shown = `${emailName} AT ${emailHost.join(' DOT ')}`;
 const tap = async (page, loc) => ((await page.evaluate(() => navigator.maxTouchPoints > 0)) ? loc.tap() : loc.click());
 
 /** Where Open email leads, without leaving for an email app. */

@@ -46,8 +46,8 @@ function infoPage(id, ready) {
     .replace('<!--TATHAM-->', () => ready.filter((g) => g.rules === 'tatham').map((g) => g.name).join(', '))
     .replace('<!--LICENCE-->', licence)
     .replace('/*EMAIL_NAME*/', () => emailName)
-    .replace('/*EMAIL_HOST*/', () => emailHost)
-    .replace('/*EMAIL*/', () => `${emailName} AT ${emailHost}`);
+    .replace("'/*EMAIL_HOST*/'", () => emailHost.map((part) => `'${part}'`).join(', '))
+    .replace('/*EMAIL*/', () => `${emailName} AT ${emailHost.join(' DOT ')}`);
 }
 
 function gameCard(g) {
