@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tracks</title>
+<meta name="description" content="Lay a railway from A to B, using the numbers on the edges. Works offline.">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Games">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3efe6; --card: #fffdf8; --ink: #22242a; --soft: #5d5f66; --line: #cbc4b4;
+  --accent: #1f5f8b; --accent-ink: #fff;
+  --open: #fffdf8; --fixed: #e4dccb; --gap: #cbc4b4; --rail: #3b4350; --wood: #b77a3c; --mark: #f09a00;
+  --good: #187a4b; --bad: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191b20; --card: #23262d; --ink: #f0ede6; --soft: #b0b2ba; --line: #454954;
+    --accent: #8cc8f0; --accent-ink: #10212e;
+    --open: #14161a; --fixed: #2f343e; --gap: #363a44; --rail: #dfe3ea; --wood: #96643a; --mark: #ffb52e; --bad: #ff7a6b; --good: #4cc38a;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#app { max-width: 1000px; margin: 0 auto; padding: 8px; }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+h1 { font-size: 1.25rem; margin: 0 auto; white-space: nowrap; }
+h2 { font-size: 1.25rem; margin: 0 0 8px; }
+p { margin: 0; }
+
+button {
+  font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; min-height: 44px; padding: 6px 14px; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Board: A's edge, n squares, then the numbers of the rows; from the top, the
+   numbers of the columns, n squares, then B's edge. */
+.board {
+  --size: max(240px, min(100vw - 8px, 100vh - 290px, 560px));
+  --u: calc(var(--size) / (var(--n) + 1.2));
+  position: relative; display: grid; width: var(--size); margin: 0 auto;
+  grid-template-columns: calc(var(--u) * .45) repeat(var(--n), var(--u)) calc(var(--u) * .75);
+  grid-template-rows: calc(var(--u) * .75) repeat(var(--n), var(--u)) calc(var(--u) * .45);
+}
+@supports (height: 100dvh) {
+  .board { --size: max(240px, min(100vw - 8px, 100dvh - 290px, 560px)); }
+}
+.cell, .count {
+  position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0;
+  display: flex; align-items: center; justify-content: center; line-height: 1;
+}
+.cell { background: var(--open); box-shadow: inset 0 0 0 .5px var(--gap); touch-action: none; -webkit-touch-callout: none; }
+.cell.fixed { background: var(--fixed); }
+.cell:focus-visible, .count:focus-visible { outline-offset: -3px; z-index: 2; }
+/* The picture must never be what a finger is on: it is replaced during a drag. */
+.cell svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sleepers { fill: none; stroke: var(--wood); stroke-width: 22; }
+.rails { fill: none; stroke: var(--rail); stroke-width: 2.6; }
+.cross { fill: none; stroke: var(--soft); stroke-width: 2.6; stroke-linecap: round; }
+.dot { fill: var(--wood); }
+.count { background: none; color: var(--ink); font-size: calc(var(--u) * .46); font-weight: 700; }
+.count.met { color: var(--good); }
+.count.met::after { content: ""; position: absolute; width: calc(var(--u) * .4); bottom: 8%; border-bottom: 2px solid var(--good); }
+.count.over { color: var(--bad); text-decoration: line-through; }
+.end { display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * .4); font-weight: 800; line-height: 1; color: var(--accent); }
+.cell.look::after, .cell.trouble::after { content: ""; position: absolute; inset: 0; background: var(--mark); opacity: .22; pointer-events: none; }
+.cell.trouble::after { background: var(--bad); }
+.cell.glow { z-index: 1; box-shadow: inset 0 0 0 4px var(--mark); animation: glow 1.2s ease-in-out infinite alternate; }
+@keyframes glow { from { box-shadow: inset 0 0 0 2px var(--mark); } to { box-shadow: inset 0 0 0 6px var(--mark); } }
+.train {
+  position: absolute; pointer-events: none; z-index: 3;
+  left: calc(var(--u) * .45); top: calc(var(--u) * .75); width: calc(var(--u) * var(--n)); height: calc(var(--u) * var(--n));
+}
+.train .car { fill: var(--accent); stroke: var(--open); stroke-width: 2; }
+.train .engine { fill: var(--bad); }
+@media (hover: hover) {
+  button:not(:disabled):hover { filter: brightness(1.08); }
+}
+
+#home { max-width: 420px; margin: 0 auto; padding: 20px 16px; text-align: center; }
+#all-games { display: flex; align-items: center; gap: 5px; width: max-content; min-height: 44px; margin-top: -12px; color: var(--accent); font-weight: 600; text-decoration: none; }
+#home h1 { font-size: 2rem; margin: 4px 0; }
+#home h2 { margin: 22px 0 4px; }
+#home > button { width: 100%; min-height: 52px; margin-top: 10px; }
+#home p { color: var(--soft); }
+#new-note:not(:empty) { margin-bottom: 8px; }
+#panel { max-width: 640px; margin: 8px auto 0; }
+#counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; color: var(--soft); font-size: .95rem; }
+#counts b { color: var(--ink); }
+#status { min-height: 2.8em; margin: 4px 0 8px; text-align: center; display: flex; align-items: center; justify-content: center; }
+#actions, .row { display: flex; gap: 8px; }
+#actions button, .row button { flex: 1; }
+#actions { margin-top: 8px; }
+#tip { color: var(--soft); font-size: .9rem; text-align: center; }
+@media (max-width: 359px) {
+  header button { padding: 6px 8px; font-size: .9rem; white-space: nowrap; }
+  h1 { font-size: 1.1rem; }
+  #counts { gap: 2px 10px; font-size: .85rem; }
+  #status { font-size: .95rem; margin: 2px 0 4px; }
+  #actions { margin-top: 4px; }
+  main .board { --size: max(240px, min(100vw - 8px, 100vh - 272px)); }
+}
+#again { width: 100%; }
+
+dialog {
+  border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink);
+  width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 18px;
+}
+dialog:focus { outline: none; }
+dialog::backdrop { background: #000a; }
+dialog p { margin-bottom: 12px; }
+#levels { display: grid; gap: 8px; margin-bottom: 16px; }
+#levels button { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
+#levels small { color: var(--soft); font-size: .9rem; text-align: right; }
+#help-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+#help-head h2 { margin: 0 auto 0 0; }
+#help-close { width: 44px; padding: 0; }
+#help-step { color: var(--soft); font-size: .9rem; }
+#help-topic { font-size: 1.05rem; margin: 0 0 4px; }
+#help-text { min-height: 5.6em; }
+#dlg-help .board { --size: min(290px, 100vw - 70px); margin-bottom: 16px; }
+
+@media (min-width: 860px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  main { display: flex; justify-content: center; align-items: center; gap: 24px; }
+  main .board { --size: max(240px, min(100vw - 320px, 100vh - 68px, 640px)); margin: 0; flex: none; }
+  #panel { flex: 0 1 300px; margin: 0; }
+  #actions { flex-direction: column; }
+  #actions button { flex: none; }
+  #status { min-height: 5.6em; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  #status { min-height: 2.8em; }
+  #actions { flex-direction: row; }
+  #actions button { flex: 1; padding: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .cell.glow { animation: none; } }
+/* On a sideways phone the lesson sits beside its board, so that no drag needs scrolling. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  #dlg-help { width: min(700px, calc(100vw - 24px)); }
+  #dlg-help[open] { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto 1fr auto; column-gap: 18px; }
+  #dlg-help > * { grid-column: 1; }
+  #dlg-help .board { --size: min(300px, 100vh - 62px); grid-column: 2; grid-row: 1 / span 4; margin: 0; align-self: center; }
+}
+</style>
+</head>
+<body>
+<div id="home" hidden>
+  <a id="all-games" href="index.html"><span aria-hidden="true">‹ </span>All games</a>
+  <svg viewBox="8 8 84 84" width="96" height="96" aria-hidden="true"><rect x="14" y="14" width="72" height="72" rx="6" fill="#24272f"/><path d="M38 14v72M62 14v72M14 38h72M14 62h72" stroke="#3d424e"/><path d="M14 26h24a12 12 0 0 1 12 12v24a12 12 0 0 0 12 12h24" fill="none" stroke="#c98b4a" stroke-width="16" stroke-dasharray="3.5 5"/><g fill="none" stroke="#f0ede6" stroke-width="2.5"><path d="M14 20.500h24a17.500 17.500 0 0 1 17.500 17.500v24a6.500 6.500 0 0 0 6.500 6.500h24"/><path d="M14 31.500h24a6.500 6.500 0 0 1 6.500 6.500v24a17.500 17.500 0 0 0 17.500 17.500h24"/></g></svg>
+  <h1>Tracks</h1>
+  <p>Lay a railway from A to B. The numbers say how many squares of each row and column have track.</p>
+  <button type="button" id="continue" class="primary"></button>
+  <button type="button" id="home-help">How to play</button>
+  <h2>New game</h2>
+  <p id="new-note"></p>
+  <div id="levels"></div>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <button type="button" id="go-home"><span aria-hidden="true">‹ </span>Back</button>
+    <h1>Tracks</h1>
+    <button type="button" id="help">How to play</button>
+  </header>
+  <main>
+    <div id="board" class="board"></div>
+    <section id="panel" aria-label="Game controls">
+      <p id="counts"></p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="tools">
+        <p id="tip">Drag to lay track. Tap a square to mark or clear it.</p>
+        <div id="actions">
+          <button type="button" id="giveup">Give up</button>
+          <button type="button" id="undo">Undo</button>
+          <button type="button" id="hint">Hint</button>
+        </div>
+      </div>
+      <button type="button" id="again" class="primary" hidden>Play again</button>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg-giveup" aria-labelledby="giveup-title">
+  <h2 id="giveup-title">Show the answer?</h2>
+  <p>This ends the game and shows the whole railway.</p>
+  <div class="row">
+    <button type="button" data-close>Keep playing</button>
+    <button type="button" id="giveup-yes" class="primary">Show answer</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-help" aria-labelledby="help-title">
+  <div id="help-head">
+    <h2 id="help-title">How to play</h2>
+    <span id="help-step"></span>
+    <button type="button" data-close id="help-close" aria-label="Close how to play">✕</button>
+  </div>
+  <h3 id="help-topic"></h3>
+  <p id="help-text" aria-live="polite"></p>
+  <div id="help-board" class="board"></div>
+  <div class="row">
+    <button type="button" id="help-back">Back</button>
+    <button type="button" id="help-next" class="primary">Next</button>
+  </div>
+</dialog>
+
+<noscript>Tracks needs JavaScript to run.</noscript>
+<script>
+/*
+ * Tracks rules. No page code here, so it can be tested on its own.
+ *
+ * A railway enters an n by n grid at A, on the left edge, and leaves at B, on
+ * the bottom edge. It is one line that never crosses itself or branches. The
+ * numbers say how many squares of each row and column have track.
+ *
+ * Squares are numbered 0..n*n-1, row by row. Directions are 0 up, 1 right,
+ * 2 down, 3 left. An "edge" is the border between two squares, or between a
+ * square and the outside: edge(n, c, d) gives its number.
+ *
+ * A puzzle is { n, path, fixed }: path is the squares of the answer from A to
+ * B, and fixed is the squares that are laid from the start.
+ */
+(function (root) {
+  'use strict';
+
+  // skill 1: count, and follow the track. 2: also fit a whole row or column at
+  // once. 3: also suppose something and see it go wrong.
+  // length: the part of the grid that the railway covers.
+  // spare: fixed pieces beyond those that are needed.
+  var LEVELS = {
+    easy: { name: 'Easy', n: 6, skill: 1, length: 0.5, spare: 1 },
+    medium: { name: 'Medium', n: 8, skill: 2, length: 0.5, spare: 0 },
+    hard: { name: 'Hard', n: 9, skill: 3, length: 0.5, spare: 0 }
+  };
+  var UNKNOWN = 0, YES = 1, NO = 2;
+  // How many steps a player may have to think ahead when supposing something.
+  var AHEAD = 10;
+
+  // Every way to lay one square: no track, or two of its four sides.
+  var SHAPES = [0, 3, 5, 9, 6, 10, 12];
+
+  function edge(n, c, d) {
+    var x = c % n, y = (c - x) / n;
+    if (d === 3) return y * (n + 1) + x;
+    if (d === 1) return y * (n + 1) + x + 1;
+    return n * (n + 1) + (d === 0 ? y : y + 1) * n + x;
+  }
+
+  /** The square next to c in a direction, or -1 outside the grid. */
+  function next(n, c, d) {
+    var x = c % n;
+    if (d === 0) return c >= n ? c - n : -1;
+    if (d === 1) return x < n - 1 ? c + 1 : -1;
+    if (d === 2) return c < n * (n - 1) ? c + n : -1;
+    return x > 0 ? c - 1 : -1;
+  }
+
+  /** The direction from a square to one beside it, or -1. */
+  function toward(n, a, b) {
+    for (var d = 0; d < 4; d++) if (next(n, a, d) === b) return d;
+    return -1;
+  }
+
+  function entry(p) { return edge(p.n, p.path[0], 3); }
+  function exit(p) { return edge(p.n, p.path[p.path.length - 1], 2); }
+
+  /** The squares of a line: lines 0..n-1 are the rows, n..2n-1 the columns. */
+  function lineCells(n, line) {
+    var out = [];
+    for (var i = 0; i < n; i++) out.push(line < n ? line * n + i : i * n + line - n);
+    return out;
+  }
+
+  /** The number beside every line. */
+  function counts(p) {
+    var out = [];
+    for (var i = 0; i < 2 * p.n; i++) out.push(0);
+    p.path.forEach(function (c) {
+      out[Math.floor(c / p.n)]++;
+      out[p.n + c % p.n]++;
+    });
+    return out;
+  }
+
+  /** Every edge that the answer runs over, A and B included. */
+  function answer(p) {
+    var out = [entry(p)];
+    for (var i = 1; i < p.path.length; i++) out.push(edge(p.n, p.path[i - 1], toward(p.n, p.path[i - 1], p.path[i])));
+    out.push(exit(p));
+    return out;
+  }
+
+  /** The edges that are laid from the start: A, B, and all of the fixed squares'. */
+  function fixedLinks(p) {
+    var all = answer(p), out = [all[0], all[all.length - 1]];
+    p.path.forEach(function (c, i) {
+      if (p.fixed.indexOf(c) < 0) return;
+      [all[i], all[i + 1]].forEach(function (e) { if (out.indexOf(e) < 0) out.push(e); });
+    });
+    return out;
+  }
+
+  function degree(n, on, c) {
+    var k = 0;
+    for (var d = 0; d < 4; d++) if (on[edge(n, c, d)]) k++;
+    return k;
+  }
+
+  /**
+   * Follows the laid track from A. joined: it arrives at B. whole: no other
+   * track is lying about. solved: and every number is right.
+   */
+  function inspect(p, links) {
+    var n = p.n, on = {}, need = counts(p), used = 0, c, i;
+    links.forEach(function (e) { on[e] = true; });
+    var have = need.map(function () { return 0; });
+    for (c = 0; c < n * n; c++) {
+      if (!degree(n, on, c)) continue;
+      used++;
+      have[Math.floor(c / n)]++;
+      have[n + c % n]++;
+    }
+    var walk = [], from = 3, end = exit(p), joined = false;
+    c = p.path[0];
+    while (c >= 0 && walk.length <= n * n) {
+      walk.push(c);
+      if (degree(n, on, c) !== 2) break;
+      for (var d = 0; d < 4 && (d === from || !on[edge(n, c, d)]);) d++;
+      if (edge(n, c, d) === end) { joined = true; break; }
+      from = (d + 2) % 4;
+      c = next(n, c, d);
+    }
+    var match = true;
+    for (i = 0; i < 2 * n; i++) if (have[i] !== need[i]) match = false;
+    var whole = joined && walk.length === used;
+    return { joined: joined, whole: whole, match: match, solved: whole && match, walk: walk };
+  }
+
+  // --------------------------------------------------------------- Solving
+
+  /**
+   * What is known: cell and edge hold UNKNOWN, YES or NO.
+   * links: laid edges. marks: square -> YES or NO, as marked by the player.
+   */
+  function begin(p, links, marks) {
+    var n = p.n, s = { cell: [], edge: [] }, i;
+    for (i = 0; i < n * n; i++) s.cell.push((marks && marks[i]) || UNKNOWN);
+    for (i = 0; i < 2 * n * (n + 1); i++) s.edge.push(UNKNOWN);
+    for (i = 0; i < n; i++) {
+      s.edge[edge(n, i, 0)] = s.edge[edge(n, n * (n - 1) + i, 2)] = NO;
+      s.edge[edge(n, i * n, 3)] = s.edge[edge(n, i * n + n - 1, 1)] = NO;
+    }
+    links.concat([entry(p), exit(p)]).forEach(function (e) { s.edge[e] = YES; });
+    return s;
+  }
+  function copy(s) { return { cell: s.cell.slice(), edge: s.edge.slice() }; }
+  function apply(s, step) {
+    step.cells.forEach(function (c) { s.cell[c] = step.value; });
+    step.links.forEach(function (e) { s.edge[e] = YES; });
+  }
+
+  /** Everything about a puzzle that solving asks for again and again. */
+  function setup(p) {
+    var n = p.n, t = { n: n, need: counts(p), total: p.path.length, lines: [], sides: [], inner: [],
+      a: p.path[0], b: p.path[p.path.length - 1] };
+    for (var i = 0; i < 2 * n; i++) t.lines.push(lineCells(n, i));
+    for (var c = 0; c < n * n; c++) {
+      t.sides.push([0, 1, 2, 3].map(function (d) { return edge(n, c, d); }));
+      [1, 2].forEach(function (d) { if (next(n, c, d) >= 0) t.inner.push([edge(n, c, d), c, next(n, c, d)]); });
+    }
+    return t;
+  }
+
+  /**
+   * Notes the plain consequences that need no marking: a finished or empty
+   * square has no other ways out, and track must not meet itself or finish
+   * early. Returns { bad } if the track is already impossible, else null.
+   */
+  function settle(t, s) {
+    var group = [], size = [], i, c, d;
+    function find(v) { while (group[v] !== v) v = group[v] = group[group[v]]; return v; }
+    for (c = 0; c < s.cell.length; c++) { group.push(c); size.push(1); }
+    for (i = 0; i < t.inner.length; i++) {
+      if (s.edge[t.inner[i][0]] !== YES) continue;
+      var u = find(t.inner[i][1]), v = find(t.inner[i][2]);
+      if (u === v) return { bad: 'loop', cell: t.inner[i][1] };
+      group[u] = v;
+      size[v] += size[u];
+    }
+    var a = find(t.a), b = find(t.b);
+    if (a === b && size[a] !== t.total) return { bad: 'early', cell: t.b };
+    for (i = 0; i < t.inner.length; i++) {
+      if (s.edge[t.inner[i][0]] !== UNKNOWN) continue;
+      u = find(t.inner[i][1]);
+      v = find(t.inner[i][2]);
+      if (u === v || (u === a && v === b || u === b && v === a) && size[u] + size[v] !== t.total) s.edge[t.inner[i][0]] = NO;
+    }
+    for (c = 0; c < s.cell.length; c++) {
+      var e = t.sides[c], yes = 0;
+      for (d = 0; d < 4; d++) if (s.edge[e[d]] === YES) yes++;
+      if (yes > 2) return { bad: 'branch', cell: c };
+      if (yes && s.cell[c] === NO) return { bad: 'blocked', cell: c };
+      if (yes) s.cell[c] = YES;
+      if (yes === 2 || s.cell[c] === NO) {
+        for (d = 0; d < 4; d++) if (s.edge[e[d]] === UNKNOWN) s.edge[e[d]] = NO;
+      }
+    }
+    return null;
+  }
+
+  /** The next thing that follows from counting and following the track. */
+  function simple(t, s) {
+    var bad = settle(t, s), i, c, d;
+    if (bad) return bad;
+    for (c = 0; c < s.cell.length; c++) {
+      if (s.cell[c] === NO) continue;
+      var open = [], laid = 0;
+      for (d = 0; d < 4; d++) {
+        var v = s.edge[t.sides[c][d]];
+        if (v === UNKNOWN) open.push(t.sides[c][d]); else if (v === YES) laid++;
+      }
+      if (s.cell[c] === YES) {
+        if (open.length + laid < 2) return { bad: 'stuck', cell: c };
+        if (open.length && open.length + laid === 2) return { why: 'ways', cells: [], links: open, value: YES, at: [c] };
+      } else if (open.length < 2) return { why: 'dead', cells: [c], links: [], value: NO, at: [c] };
+    }
+    for (i = 0; i < t.lines.length; i++) {
+      var free = [], have = 0;
+      for (d = 0; d < t.n; d++) {
+        c = t.lines[i][d];
+        if (s.cell[c] === YES) have++; else if (s.cell[c] === UNKNOWN) free.push(c);
+      }
+      if (have > t.need[i]) return { bad: 'over', line: i };
+      if (have + free.length < t.need[i]) return { bad: 'under', line: i };
+      if (free.length && (have === t.need[i] || have + free.length === t.need[i])) {
+        return { why: have === t.need[i] ? 'full' : 'all', cells: free, links: [], value: have === t.need[i] ? NO : YES, at: free, line: i };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Tries every way to lay one row or column that agrees with its number and
+   * its neighbours along the line, and returns what they all have in common.
+   */
+  function fit(t, s, line) {
+    var n = t.n, cells = t.lines[line], need = t.need[line];
+    var into = line < n ? 8 : 1, out = line < n ? 2 : 4; // the sides that join along the line
+    var allowed = cells.map(function (c) {
+      return SHAPES.filter(function (m) {
+        if (m ? s.cell[c] === NO : s.cell[c] === YES) return false;
+        for (var d = 0; d < 4; d++) {
+          var v = s.edge[t.sides[c][d]];
+          if (v !== UNKNOWN && (v === YES) !== !!(m >> d & 1)) return false;
+        }
+        return true;
+      });
+    });
+    // before[i]: which (squares used so far, joined to the next) can be reached.
+    var before = [{}], after = [], i, key;
+    var firstSide = s.edge[t.sides[cells[0]][line < n ? 3 : 0]] === YES ? 1 : 0;
+    var lastSide = s.edge[t.sides[cells[n - 1]][line < n ? 1 : 2]] === YES ? 1 : 0;
+    before[0][firstSide] = true;
+    function each(i, fn) {
+      for (var k = 0; k <= i; k++) for (var o = 0; o < 2; o++) {
+        if (!before[i][k * 2 + o]) continue;
+        allowed[i].forEach(function (m) {
+          if (!!(m & into) === !!o) fn(k * 2 + o, m, (k + (m ? 1 : 0)) * 2 + (m & out ? 1 : 0));
+        });
+      }
+    }
+    function note(key) { return function (from, m, to) { before[key][to] = true; }; }
+    for (i = 0; i < n; i++) { before.push({}); each(i, note(i + 1)); }
+    after[n] = {};
+    key = need * 2 + lastSide;
+    if (!before[n][key]) return { bad: 'line', line: line };
+    after[n][key] = true;
+    var found = { why: 'line', cells: [], links: [], value: YES, at: [], line: line }, empty = [];
+    function collect(i, all) {
+      return function (from, m, to) {
+        if (!after[i + 1][to]) return;
+        after[i][from] = true;
+        all.every &= m;
+        if (m) all.track = true; else all.none = true;
+      };
+    }
+    for (i = n - 1; i >= 0; i--) {
+      var all = { every: 15, track: false, none: false }, c = cells[i];
+      after[i] = {};
+      each(i, collect(i, all));
+      if (s.cell[c] === UNKNOWN && !all.track) empty.push(c);
+      if (s.cell[c] === UNKNOWN && !all.none) found.cells.push(c);
+      for (var d = 0; d < 4; d++) {
+        var e = t.sides[c][d];
+        if (all.every >> d & 1 && s.edge[e] === UNKNOWN && found.links.indexOf(e) < 0) {
+          found.links.push(e);
+          if (found.at.indexOf(c) < 0) found.at.push(c);
+        }
+      }
+    }
+    if (found.links.length) { found.cells = []; return found; }
+    if (found.cells.length) { found.at = found.cells; return found; }
+    if (empty.length) { found.cells = found.at = empty; found.value = NO; return found; }
+    return null;
+  }
+
+  /** Supposes a step and follows it simply. Returns the trouble it leads to, or null. */
+  function suppose(t, s, change, limit) {
+    var trial = copy(s);
+    change(trial);
+    for (var i = 0; i <= limit; i++) {
+      var r = simple(t, trial);
+      if (!r) return null;
+      if (r.bad) { r.steps = i; return r; }
+      apply(trial, r);
+    }
+    return null;
+  }
+
+  /** The opposite of whatever goes wrong soonest; quick takes the first found. */
+  function byTrial(t, s, quick) {
+    var best = null, limit = AHEAD;
+    function attempt(change, step) {
+      if (best && (quick || limit < 0)) return;
+      var r = suppose(t, s, change, limit);
+      if (!r) return;
+      step.why = 'trial';
+      step.then = r;
+      best = step;
+      limit = r.steps - 1;
+    }
+    s.cell.forEach(function (v, c) {
+      if (v !== UNKNOWN) return;
+      attempt(function (q) { q.cell[c] = NO; }, { cells: [c], links: [], value: YES, at: [c] });
+      attempt(function (q) { q.cell[c] = YES; }, { cells: [c], links: [], value: NO, at: [c] });
+    });
+    t.inner.forEach(function (e) {
+      if (s.edge[e[0]] !== UNKNOWN || (s.cell[e[1]] !== YES && s.cell[e[2]] !== YES)) return;
+      attempt(function (q) { q.edge[e[0]] = NO; }, { cells: [], links: [e[0]], value: YES, at: [e[1], e[2]] });
+    });
+    return best;
+  }
+
+  function step(t, s, skill, quick) {
+    var r = simple(t, s);
+    if (r || skill < 2) return r;
+    for (var i = 0; i < 2 * t.n; i++) if ((r = fit(t, s, i))) return r;
+    return skill < 3 ? null : byTrial(t, s, quick);
+  }
+
+  /**
+   * The next thing a player can work out, or null.
+   * { why, cells, value, links, at, line }: links are edges to lay; cells are
+   * squares that have (YES) or do not have (NO) track; at is where to look.
+   */
+  function hint(p, links, marks) {
+    var r = step(setup(p), begin(p, links, marks), 3, false);
+    return r && !r.bad ? r : null;
+  }
+
+  /** Whether reasoning of a skill alone completes the railway. That also proves there is only one answer. */
+  function solvable(p, skill) {
+    var t = setup(p), s = begin(p, fixedLinks(p)), r;
+    while ((r = step(t, s, skill, true))) {
+      if (r.bad) return false;
+      apply(s, r);
+    }
+    return s.edge.indexOf(UNKNOWN) < 0;
+  }
+
+  // ---------------------------------------------------------------- Making
+
+  function pick(rnd, k) { return Math.floor(rnd() * k); }
+  function shuffle(rnd, a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = pick(rnd, i + 1), v = a[i];
+      a[i] = a[j];
+      a[j] = v;
+    }
+    return a;
+  }
+
+  /**
+   * A winding path: starts as a plain corner from A to B, then pushes random
+   * pieces of it sideways until it is long enough.
+   */
+  function makePath(n, length, rnd) {
+    var row = pick(rnd, n), col = pick(rnd, n), path = [], c, i;
+    for (i = 0; i <= col; i++) path.push(row * n + i);
+    for (i = row + 1; i < n; i++) path.push(i * n + col);
+    var used = {};
+    path.forEach(function (v) { used[v] = true; });
+    for (var tries = 0; tries < n * n * 40; tries++) {
+      i = pick(rnd, path.length - 1);
+      c = path[i];
+      var d = toward(n, c, path[i + 1]), side = (d + (rnd() < 0.5 ? 1 : 3)) % 4;
+      var u = next(n, c, side), v = next(n, path[i + 1], side);
+      if (i + 2 < path.length && v === path[i + 2]) {
+        // A corner: cut across the other way, which keeps the length.
+        if (used[u]) continue;
+        delete used[path[i + 1]];
+        path[i + 1] = u;
+        used[u] = true;
+      } else if (path.length < length && u >= 0 && v >= 0 && !used[u] && !used[v]) {
+        path.splice(i + 1, 0, u, v);
+        used[u] = used[v] = true;
+      }
+    }
+    return path;
+  }
+
+  /** No empty lines, and no giveaway pairs of 1s, as in the original game. */
+  function goodCounts(p) {
+    var n = p.n, k = counts(p);
+    if (k[Math.floor(p.path[0] / n)] === 1 || k[n + p.path[p.path.length - 1] % n] === 1) return false;
+    return k.every(function (v, i) { return v > 0 && !(v === 1 && i % n && k[i - 1] === 1); });
+  }
+
+  function generate(level, random) {
+    var lv = LEVELS[level], n = lv.n, rnd = random || Math.random;
+    for (;;) {
+      var length = Math.round(n * n * lv.length) + pick(rnd, n) - (n >> 1);
+      var p = { n: n, path: makePath(n, length, rnd), fixed: [] };
+      if (p.path.length < length - 1 || !goodCounts(p)) continue;
+      var ends = [p.path[0], p.path[p.path.length - 1]];
+      var others = shuffle(rnd, p.path.slice(1, -1)), most = Math.ceil(n / 2) + 1;
+      p.fixed = ends.slice();
+      while (!solvable(p, lv.skill) && p.fixed.length <= most) p.fixed.push(others.pop());
+      if (p.fixed.length > most) continue;
+      p.fixed.slice(2).forEach(function (c) {
+        var fewer = { n: n, path: p.path, fixed: p.fixed.filter(function (f) { return f !== c; }) };
+        if (solvable(fewer, lv.skill)) p = fewer;
+      });
+      if (lv.skill > 1 && solvable(p, lv.skill - 1)) continue;
+      for (var i = 0; i < lv.spare; i++) p.fixed.push(others.pop());
+      return p;
+    }
+  }
+
+  var api = {
+    LEVELS: LEVELS, YES: YES, NO: NO, edge: edge, next: next, toward: toward, entry: entry, exit: exit,
+    lineCells: lineCells, counts: counts, answer: answer, fixedLinks: fixedLinks, inspect: inspect,
+    hint: hint, solvable: solvable, generate: generate
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Tracks = api;
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script>
+(function () {
+  'use strict';
+  var T = window.Tracks;
+  var LEVELS = T.LEVELS, YES = T.YES, NO = T.NO;
+  var SAVE = 'tracks.game';
+  var BEST = 'tracks.best';
+  var SIDES = ['up', 'right', 'down', 'left'];
+
+  function $(id) { return document.getElementById(id); }
+
+  // Storage can be missing or full (private browsing, strict settings). The
+  // game still has to work, it just won't be remembered.
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  }
+  function store(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* not saved */ }
+  }
+
+  function has(list, v) { return list.indexOf(v) >= 0; }
+  function lineName(n, i) { return i < n ? 'row ' + (i + 1) : 'column ' + (i - n + 1); }
+  function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function pieces(k) { return k + (k === 1 ? ' piece' : ' pieces'); }
+
+  // ------------------------------------------------------------- Pictures
+
+  function svg(name, attributes) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', name);
+    Object.keys(attributes).forEach(function (k) { el.setAttribute(k, attributes[k]); });
+    return el;
+  }
+
+  /** The line through a 40 by 40 square, moved sideways by `off`, for two sides of it. */
+  function through(a, b, off) {
+    if ((a + b) % 2 === 0) {
+      var at = 20 + off;
+      return a % 2 ? 'M0 ' + at + 'H40' : 'M' + at + ' 0V40';
+    }
+    // A quarter circle around the corner between the two sides.
+    var cx = has([a, b], 1) ? 40 : 0, cy = has([a, b], 2) ? 40 : 0, r = 20 + off;
+    var sx = cx ? -1 : 1, sy = cy ? -1 : 1;
+    return 'M' + (cx + sx * r) + ' ' + cy + 'A' + r + ' ' + r + ' 0 0 ' + (sx === sy ? 1 : 0) + ' ' + cx + ' ' + (cy + sy * r);
+  }
+
+  /** Track that comes in from one side and stops. */
+  function stub(d, off) {
+    var at = 20 + off, from = d === 1 || d === 2 ? 40 : 0, to = from ? 27 : 13;
+    return d % 2 ? 'M' + from + ' ' + at + 'H' + to : 'M' + at + ' ' + from + 'V' + to;
+  }
+
+  function picture(sides, mark) {
+    var el = svg('svg', { viewBox: '0 0 40 40', 'aria-hidden': 'true' });
+    function track(line, dash, shift) {
+      el.appendChild(svg('path', { 'class': 'sleepers', d: line(0), 'stroke-dasharray': dash, 'stroke-dashoffset': shift }));
+      el.appendChild(svg('path', { 'class': 'rails', d: line(-6.5) + line(6.5) }));
+    }
+    if (sides.length === 2) {
+      var turn = (sides[0] + sides[1]) % 2;
+      track(function (off) { return through(sides[0], sides[1], off); }, turn ? '4 6.47' : '4 6', turn ? -3.23 : -3);
+    } else if (sides.length) {
+      sides.forEach(function (d) { track(function (off) { return stub(d, off); }, '4 6', -3); });
+    } else if (mark === NO) {
+      el.appendChild(svg('path', { 'class': 'cross', d: 'M14 14L26 26M26 14L14 26' }));
+    } else if (mark === YES) {
+      el.appendChild(svg('circle', { 'class': 'dot', cx: 20, cy: 20, r: 6 }));
+    }
+    return el;
+  }
+
+  // -------------------------------------------------------------- Editing
+  // These work on any { n, path, fixed, links, marks }: a game or a lesson.
+
+  function sidesOf(g, c) {
+    return [0, 1, 2, 3].filter(function (d) { return has(g.links, T.edge(g.n, c, d)); });
+  }
+  function snapshot(g) { return { links: g.links.slice(), marks: g.marks.slice() }; }
+  function same(a, b) { return String(a.links) === String(b.links) && String(a.marks) === String(b.marks); }
+  function restore(g, s) { g.links = s.links.slice(); g.marks = s.marks.slice(); }
+
+  /** Lays track between two squares side by side. Returns what is in the way, or ''. */
+  function lay(g, a, b) {
+    var e = T.edge(g.n, a, T.toward(g.n, a, b));
+    if (has(g.links, e)) return '';
+    if (sidesOf(g, a).length > 1 || sidesOf(g, b).length > 1) {
+      return 'Track can\'t branch or cross. To change a square that is full, tap it to lift its track.';
+    }
+    g.links.push(e);
+    g.marks[a] = g.marks[b] = 0;
+    return '';
+  }
+
+  /** Changes one square: lifts its track, or goes round no mark, no track, track. */
+  function tapSquare(g, c) {
+    if (has(g.fixed, c)) return 'This piece was laid from the start, so it stays.';
+    var fixed = T.fixedLinks(g), sides = sidesOf(g, c);
+    if (sides.length) {
+      var kept = g.links.filter(function (e) {
+        return has(fixed, e) || !sides.some(function (d) { return T.edge(g.n, c, d) === e; });
+      });
+      if (kept.length === g.links.length) return 'Track from a fixed piece leads into this square. Drag from here to carry it on.';
+      g.links = kept;
+      return 'Track lifted.';
+    }
+    g.marks[c] = g.marks[c] === 0 ? NO : g.marks[c] === NO ? YES : 0;
+    return g.marks[c] === NO ? 'Marked: no track here. Tap again if there is track but you don\'t know which way it goes.'
+      : g.marks[c] === YES ? 'Marked: track goes here somehow. Tap again to clear it.' : 'Mark cleared.';
+  }
+
+  function lineState(g, line) {
+    var have = 0, blank = [];
+    T.lineCells(g.n, line).forEach(function (c) {
+      if (sidesOf(g, c).length || g.marks[c] === YES) have++;
+      else if (g.marks[c] !== NO) blank.push(c);
+    });
+    return { need: T.counts(g)[line], have: have, blank: blank };
+  }
+
+  /** Marks the rest of a row or column when its number settles it. */
+  function fillLine(g, line) {
+    var s = lineState(g, line), name = lineName(g.n, line);
+    var value = s.have === s.need ? NO : s.have + s.blank.length === s.need ? YES : 0;
+    if (value && s.blank.length) {
+      s.blank.forEach(function (c) { g.marks[c] = value; });
+      return value === NO ? 'The rest of ' + name + ' is marked as empty.' : 'The rest of ' + name + ' must all have track.';
+    }
+    return capital(name) + ' needs ' + pieces(s.need) + ' of track. It has ' + s.have + ' so far.';
+  }
+
+  // ---------------------------------------------------------------- Board
+
+  /**
+   * Builds the buttons once; the returned function then only changes them.
+   * on.tap(square), on.line(line), on.lay(from, to, toggle) -> whether it could,
+   * on.start() and on.back() go around a drag: back undoes its last step.
+   */
+  function createBoard(el, n, on) {
+    el.textContent = '';
+    el.style.setProperty('--n', n);
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', n + ' by ' + n + ' grid');
+    var cells = [], numbers = [], trail = null, dragged = false, train = 0;
+
+    function put(tag, name, row, column) {
+      var b = document.createElement(tag);
+      if (tag === 'button') b.type = 'button';
+      b.className = name;
+      b.style.gridArea = row + ' / ' + column;
+      el.appendChild(b);
+      return b;
+    }
+
+    /** The square at a point. Near a corner it is unsure: the finger may only be cutting across. */
+    function squareAt(x, y) {
+      var r = cells[0].getBoundingClientRect(), fx = (x - r.left) / r.width, fy = (y - r.top) / r.height;
+      var cx = Math.floor(fx), cy = Math.floor(fy);
+      if (cx < 0 || cy < 0 || cx >= n || cy >= n) return -1;
+      if (Math.abs(fx - cx - .5) > .3 && Math.abs(fy - cy - .5) > .3) return -1;
+      return cy * n + cx;
+    }
+
+    function moveTo(c) {
+      while (trail && c >= 0) {
+        var from = trail[trail.length - 1];
+        if (from === c) return;
+        // A quick finger skips squares, so walk to where it is.
+        var dx = c % n - from % n, dy = Math.floor(c / n) - Math.floor(from / n);
+        var to = Math.abs(dx) >= Math.abs(dy) ? from + Math.sign(dx) : from + n * Math.sign(dy);
+        if (!dragged) { dragged = true; on.start(); }
+        if (trail.length > 1 && trail[trail.length - 2] === to) {
+          trail.pop();
+          on.back();
+        } else if (on.lay(from, to, false)) trail.push(to);
+        else { stop(); return; }
+      }
+    }
+    var pointer = -1;
+    function move(e) {
+      if (e.pointerId !== pointer) return;
+      if (!el.isConnected || !cells[0].offsetWidth) { stop(); return; }
+      // A mouse button let go outside the window is not reported.
+      if (e.pointerType === 'mouse' && !(e.buttons & 1)) { stop(); return; }
+      moveTo(squareAt(e.clientX, e.clientY));
+    }
+    function up(e) { if (e.pointerId === pointer) stop(); }
+    function stop() {
+      trail = null;
+      pointer = -1;
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+    }
+
+    function addCell(c) {
+      var y = Math.floor(c / n), touch = false;
+      var b = cells[c] = put('button', 'cell', y + 2, c % n + 2);
+      b.tabIndex = c ? -1 : 0;
+      b.dataset.cell = c;
+      b.addEventListener('pointerdown', function (e) {
+        touch = e.pointerType !== 'mouse';
+        if (e.button || trail) return;
+        dragged = false;
+        trail = [c];
+        pointer = e.pointerId;
+        addEventListener('pointermove', move);
+        addEventListener('pointerup', up);
+        addEventListener('pointercancel', up);
+      });
+      b.addEventListener('click', function (e) {
+        // A drag that ends where it began also counts as a click. A key press has no detail.
+        if (dragged && e.detail) { dragged = false; return; }
+        on.tap(c, false);
+      });
+      b.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        if (!touch) on.tap(c, true);
+      });
+      b.addEventListener('focus', function () {
+        cells.forEach(function (o) { o.tabIndex = -1; });
+        b.tabIndex = 0;
+      });
+      b.addEventListener('keydown', function (e) {
+        var d = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(e.key);
+        if (d < 0) return;
+        e.preventDefault();
+        var to = T.next(n, c, d);
+        if (to < 0) return;
+        if (e.shiftKey) { on.start(); on.lay(c, to, true); }
+        cells[to].focus();
+      });
+    }
+
+    function addNumber(i) {
+      var b = numbers[i] = i < n ? put('button', 'count', i + 2, n + 2) : put('button', 'count', 1, i - n + 2);
+      b.dataset.line = i;
+      b.addEventListener('click', function () { on.line(i); });
+    }
+    for (var i = n; i < 2 * n; i++) addNumber(i);
+    for (i = 0; i < n * n; i++) {
+      addCell(i);
+      if (i % n === n - 1) addNumber(Math.floor(i / n));
+    }
+    var a = put('div', 'end', 2, 1), z = put('div', 'end', n + 2, 2);
+    a.textContent = 'A';
+    z.textContent = 'B';
+
+    /** g: what to show. looks: square -> extra class names. */
+    function update(g, looks) {
+      cancelAnimationFrame(train);
+      el.querySelectorAll('.train').forEach(function (t) { t.remove(); });
+      a.style.gridRow = Math.floor(g.path[0] / n) + 2;
+      z.style.gridColumn = g.path[g.path.length - 1] % n + 2;
+      cells.forEach(function (b, c) {
+        var sides = sidesOf(g, c), look = (looks && looks[c]) || '', fixed = has(g.fixed, c);
+        b.className = 'cell' + (fixed ? ' fixed' : '') + (look ? ' ' + look : '');
+        b.replaceChildren(picture(sides, g.marks[c]));
+        b.setAttribute('aria-label', 'Row ' + (Math.floor(c / n) + 1) + ', column ' + (c % n + 1) + ', ' +
+          (sides.length ? (fixed ? 'fixed track ' : 'track ') + sides.map(function (d) { return SIDES[d]; }).join(' and ')
+            : g.marks[c] === NO ? 'marked no track' : g.marks[c] === YES ? 'marked track' : 'blank') +
+          (/glow/.test(look) ? ', highlighted' : ''));
+      });
+      numbers.forEach(function (b, i) {
+        var s = lineState(g, i);
+        b.className = 'count' + (s.have === s.need ? ' met' : s.have > s.need ? ' over' : '');
+        b.textContent = s.need;
+        b.title = 'Squares with track in ' + lineName(n, i);
+        b.setAttribute('aria-label', capital(lineName(n, i)) + ' needs ' + s.need + ', has ' + s.have);
+      });
+    }
+
+    /** Runs a train along the finished railway. */
+    update.celebrate = function (g) {
+      var over = svg('svg', { 'class': 'train', viewBox: '0 0 ' + n * 40 + ' ' + n * 40, 'aria-hidden': 'true' });
+      function middle(c, d) {
+        return (c % n * 40 + [20, 40, 20, 0][d]) + ' ' + (Math.floor(c / n) * 40 + [0, 20, 40, 20][d]);
+      }
+      var line = 'M' + middle(g.path[0], 3), from = 3;
+      g.path.forEach(function (c, i) {
+        var to = i < g.path.length - 1 ? T.toward(n, c, g.path[i + 1]) : 2;
+        // Turning right keeps the corner on the right, which is clockwise.
+        line += (to + from) % 2 ? 'A20 20 0 0 ' + ((from + 3) % 4 === to ? 1 : 0) + ' ' + middle(c, to) : 'L' + middle(c, to);
+        from = (to + 2) % 4;
+      });
+      var rail = svg('path', { d: line, fill: 'none' }), cars = [0, 1, 2].map(function (i) {
+        var car = svg('rect', { 'class': i ? 'car' : 'car engine', x: -12, y: -9, width: 24, height: 18, rx: i ? 3 : 7 });
+        over.appendChild(car);
+        return car;
+      });
+      over.appendChild(rail);
+      el.appendChild(over);
+      var length = rail.getTotalLength(), start = 0;
+      function place(at) {
+        cars.forEach(function (car, i) {
+          var s = at - i * 27, p = rail.getPointAtLength(Math.max(0, s - 1)), q = rail.getPointAtLength(Math.max(1, s + 1));
+          car.style.visibility = s < 0 ? 'hidden' : '';
+          car.setAttribute('transform', 'translate(' + (p.x + q.x) / 2 + ' ' + (p.y + q.y) / 2 + ') rotate(' +
+            Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI + ')');
+        });
+      }
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { place(length - 14); return; }
+      place(0);
+      train = requestAnimationFrame(function run(now) {
+        start = start || now;
+        var at = Math.min(length - 14, (now - start) * .28);
+        place(at);
+        if (at < length - 14) train = requestAnimationFrame(run);
+      });
+    };
+    return update;
+  }
+
+  /** The board's answers to taps and drags, for a game or a lesson. */
+  function editor(get, before, after) {
+    var steps = [], noted = false;
+    return {
+      tap: function (c, cross) {
+        var g = get();
+        if (!g) return;
+        var was = snapshot(g), said;
+        if (cross && !sidesOf(g, c).length) {
+          g.marks[c] = g.marks[c] === NO ? 0 : NO;
+          said = g.marks[c] ? 'Marked: no track here.' : 'Mark cleared.';
+        } else said = tapSquare(g, c);
+        before(was);
+        after(said);
+      },
+      line: function (i) {
+        var g = get();
+        if (!g) return;
+        var was = snapshot(g), said = fillLine(g, i);
+        before(was);
+        after(said);
+      },
+      start: function () { steps = []; noted = false; },
+      lay: function (a, b, toggle) {
+        var g = get();
+        if (!g) return false;
+        var was = snapshot(g), e = T.edge(g.n, a, T.toward(g.n, a, b)), said = '';
+        if (toggle && has(g.links, e) && !has(T.fixedLinks(g), e)) {
+          g.links = g.links.filter(function (l) { return l !== e; });
+          said = 'Track lifted.';
+        } else {
+          said = lay(g, a, b);
+          if (said) { after(said); return false; }
+        }
+        // A whole drag is undone at once.
+        if (!noted && was.links.length !== g.links.length) { before(was); noted = true; }
+        steps.push(was);
+        after(said);
+        return true;
+      },
+      back: function () {
+        var g = get();
+        if (!g) return;
+        if (steps.length) restore(g, steps.pop());
+        after('');
+      }
+    };
+  }
+
+  // ----------------------------------------------------------------- Game
+
+  // A saved game: path and fixed are the puzzle; links the edges with track,
+  // the fixed ones included; marks has 0, YES or NO for each square.
+  var game = null;
+  var update = null;
+  var past = [];
+  var clue = null;
+
+  /** A saved game may be damaged or from another version: use it only if sound. */
+  function validGame(g) {
+    if (!g || typeof g !== 'object') return false;
+    var lv = Object.prototype.hasOwnProperty.call(LEVELS, g.level) && LEVELS[g.level];
+    if (!lv || g.v !== 1 || g.n !== lv.n) return false;
+    var n = g.n;
+    function list(a, limit) {
+      return Array.isArray(a) && a.every(function (v, i) {
+        return Number.isInteger(v) && v >= 0 && v < limit && a.indexOf(v) === i;
+      });
+    }
+    if (!list(g.path, n * n) || g.path.length < 2 || g.path[0] % n || g.path[g.path.length - 1] < n * (n - 1)) return false;
+    if (!g.path.every(function (c, i) { return !i || T.toward(n, g.path[i - 1], c) >= 0; })) return false;
+    if (!list(g.fixed, n * n) || !g.fixed.every(function (c) { return has(g.path, c); })) return false;
+    if (!has(g.fixed, g.path[0]) || !has(g.fixed, g.path[g.path.length - 1])) return false;
+    if (!list(g.links, 2 * n * (n + 1)) || !T.fixedLinks(g).every(function (e) { return has(g.links, e); })) return false;
+    // Apart from A and B, track must not lead off the grid.
+    for (var c = 0; c < n * n; c++) {
+      var sides = sidesOf(g, c);
+      if (sides.length > 2) return false;
+      for (var i = 0; i < sides.length; i++) {
+        var e = T.edge(n, c, sides[i]);
+        if (T.next(n, c, sides[i]) < 0 && e !== T.entry(g) && e !== T.exit(g)) return false;
+      }
+    }
+    return Array.isArray(g.marks) && g.marks.length === n * n && g.marks.every(function (m) { return has([0, YES, NO], m); }) &&
+      isCount(g.moves) && isCount(g.hints) && has(['playing', 'won', 'lost'], g.state);
+  }
+  function isCount(v) { return Number.isInteger(v) && v >= 0; }
+
+  function show(g) {
+    game = g;
+    clue = null;
+    past = [];
+    update = createBoard($('board'), g.n, editor(
+      function () { return game.state === 'playing' ? game : null; },
+      function (was) {
+        clue = null;
+        if (same(was, game)) return;
+        past.push(was);
+        game.moves++;
+      },
+      changed));
+  }
+
+  function newGame(level) {
+    var p = T.generate(level), marks = [];
+    for (var i = 0; i < p.n * p.n; i++) marks.push(0);
+    show({
+      v: 1, level: level, n: p.n, path: p.path, fixed: p.fixed, links: T.fixedLinks(p), marks: marks,
+      moves: 0, hints: 0, state: 'playing'
+    });
+    view('game');
+    render('Join A to B with one line of track.');
+  }
+
+  /** Switches between the home page and the game. */
+  function view(name) {
+    $('home').hidden = name !== 'home';
+    $('app').hidden = name !== 'game';
+    window.scrollTo(0, 0);
+  }
+
+  function changed(message) {
+    clue = null;
+    var s = T.inspect(game, game.links);
+    if (s.solved) { finish('won'); return; }
+    if (s.joined) {
+      message = s.match ? 'Every number is right, but some track is not part of the line.'
+        : 'A and B are joined, but not every number is right yet.';
+    } else if (s.match && !message) message = 'Every number is right, but the track is not one line from A to B yet.';
+    render(message || 'Drag on to carry the track further.');
+  }
+
+  function render(message) {
+    var over = game.state !== 'playing', looks = {};
+    function look(c, name) { looks[c] = (looks[c] ? looks[c] + ' ' : '') + name; }
+    if (clue && !over) {
+      clue.look.forEach(function (c) { look(c, 'look'); });
+      if (clue.trouble >= 0) look(clue.trouble, 'trouble');
+      clue.at.forEach(function (c) { look(c, 'glow'); });
+    }
+    update(game, looks);
+
+    var laid = 0;
+    for (var c = 0; c < game.n * game.n; c++) if (sidesOf(game, c).length) laid++;
+    var facts = [['Track', laid + ' of ' + game.path.length]];
+    if (game.hints) facts.push(['Hints', game.hints]);
+    $('counts').replaceChildren.apply($('counts'), facts.map(function (f) {
+      var s = document.createElement('span'), b = document.createElement('b');
+      b.textContent = f[1];
+      s.append(f[0] + ': ', b);
+      return s;
+    }));
+    $('status').textContent = message;
+    $('undo').disabled = !past.length;
+    $('tools').hidden = over;
+    $('again').hidden = !over;
+    store(SAVE, game);
+  }
+
+  function finish(state) {
+    game.state = state;
+    clue = null;
+    past = [];
+    if (state === 'lost') {
+      game.links = T.answer(game);
+      game.marks = game.marks.map(function () { return 0; });
+      render('Here is the whole railway.');
+      return;
+    }
+    var best = records(), b = best[game.level] || { won: 0, alone: 0 };
+    b.won++;
+    if (!game.hints) b.alone++;
+    best[game.level] = b;
+    store(BEST, best);
+    render(game.hints ? 'Solved! The railway is open.' : 'Solved without a hint! The railway is open.');
+    update.celebrate(game);
+  }
+
+  function records() {
+    var best = load(BEST), out = {};
+    Object.keys(LEVELS).forEach(function (k) {
+      var b = best && best[k];
+      if (b && isCount(b.won) && isCount(b.alone)) out[k] = { won: b.won, alone: b.alone };
+    });
+    return out;
+  }
+
+  // ----------------------------------------------------------------- Hint
+
+  /** What goes wrong when something is supposed, in words. */
+  function trouble(r) {
+    var line = r.line === undefined ? '' : lineName(game.n, r.line);
+    return {
+      loop: 'the track closes into a loop', early: 'A and B join too early, with squares left over',
+      branch: 'the track has to branch', blocked: 'the track runs into an empty square', stuck: 'the track reaches a dead end',
+      over: line + ' gets too much track', under: line + ' can\'t get enough track'
+    }[r.bad];
+  }
+
+  /** Finds a mistake, or else the next thing that can be worked out, and says why. */
+  function findHint() {
+    var right = T.answer(game), n = game.n, found = { look: [], trouble: -1 };
+    var wrong = game.links.filter(function (e) { return !has(right, e); });
+    if (wrong.length) {
+      for (var c = 0; c < n * n && !found.at; c++) {
+        for (var d = 0; d < 4; d++) if (T.edge(n, c, d) === wrong[0]) found.at = [c, T.next(n, c, d)];
+      }
+      found.text = 'The track between the glowing squares is wrong.';
+      found.apply = function () { game.links = game.links.filter(function (e) { return e !== wrong[0]; }); };
+      return found;
+    }
+    for (c = 0; c < n * n; c++) {
+      if (game.marks[c] && (game.marks[c] === YES) !== has(game.path, c)) return clearMark(found, c);
+    }
+    var h = T.hint(game, game.links, game.marks);
+    if (!h) return null;
+    var line = h.line === undefined ? '' : lineName(n, h.line), many = h.at.length > 1;
+    var it = many ? 'the glowing squares' : 'the glowing square', need = h.line === undefined ? 0 : T.counts(game)[h.line];
+    found.at = h.at;
+    if (line) found.look = T.lineCells(n, h.line);
+    if (h.why === 'ways') found.text = 'There is track in the glowing square, and only one way left to lay it. Other ways are blocked, or would close a loop or finish too early.';
+    if (h.why === 'dead') found.text = 'Track could not get both in and out of the glowing square, so it is empty.';
+    if (h.why === 'full') found.text = capital(line) + ' already has ' + (need === 1 ? 'its 1 piece' : 'all ' + need + ' pieces') + ', so the rest of it is empty.';
+    if (h.why === 'all') found.text = capital(line) + ' needs ' + pieces(need) + ', so every square left in it must have track.';
+    if (h.why === 'line') {
+      found.text = 'Look only at ' + line + '. However you fit in ' + pieces(need) + ', ' + (h.links.length ? 'track always runs the same way at ' + it + '.'
+        : it + (h.value === YES ? ' always ' : ' never ') + (many ? 'have' : 'has') + ' track.');
+    }
+    if (h.why === 'trial') {
+      var ends = trouble(h.then);
+      if (h.then.line !== undefined) found.look = T.lineCells(n, h.then.line);
+      else found.trouble = h.then.cell;
+      found.text = h.links.length ? 'Suppose no track ran between the glowing squares. Follow that on and ' + ends + '. So track must run there.'
+        : h.value === YES ? 'Suppose the glowing square were empty. Follow that on and ' + ends + '. So it has track.'
+          : 'Suppose the glowing square had track. Follow that on and ' + ends + '. So it is empty.';
+    }
+    found.apply = function () {
+      h.cells.forEach(function (c) { game.marks[c] = h.value; });
+      h.links.forEach(function (e) {
+        game.links.push(e);
+        for (var c = 0; c < n * n; c++) if (has([0, 1, 2, 3].map(function (d) { return T.edge(n, c, d); }), e)) game.marks[c] = 0;
+      });
+    };
+    return found;
+  }
+
+  function clearMark(found, c) {
+    found.at = [c];
+    found.text = 'The mark on the glowing square is wrong.';
+    found.apply = function () { game.marks[c] = 0; };
+    return found;
+  }
+
+  function onHint() {
+    if (game.state !== 'playing') return;
+    if (clue) {
+      past.push(snapshot(game));
+      game.moves++;
+      clue.apply();
+      changed('Done. Tap Hint for the next step.');
+      return;
+    }
+    clue = findHint();
+    if (!clue) return;
+    game.hints++;
+    game.moves++;
+    render(clue.text + ' Tap Hint again to do it.');
+  }
+
+  function onUndo() {
+    if (!past.length || game.state !== 'playing') return;
+    // A drag that went back to its start changed nothing, so skip it.
+    var was = past.pop();
+    while (same(was, game) && past.length) was = past.pop();
+    restore(game, was);
+    clue = null;
+    render('Undone.');
+  }
+
+  // -------------------------------------------------------------- Tutorial
+
+  // One 4 by 4 railway, a little further along in each lesson. links are pairs
+  // of squares to join; done says when the lesson has been learnt.
+  var LESSON = { n: 4, path: [4, 5, 1, 2, 3, 7, 11, 10, 14], fixed: [4, 14] };
+  function joined(g, pairs) {
+    return pairs.every(function (p) { return has(g.links, T.edge(4, p[0], T.toward(4, p[0], p[1]))); });
+  }
+  var HELP = [
+    { title: 'Join A to B', links: [], crosses: [], glow: [5, 1],
+      text: 'Lay one railway from A to B. It can turn, but never branch or cross. Shaded pieces are fixed. Drag from one glowing square to the other to lay track.',
+      ok: function (g) { return joined(g, [[5, 1]]); },
+      done: 'That is how you lay track. Drag through as many squares as you like, and drag back to undo.' },
+    { title: 'Numbers count the track', links: [[5, 1]], crosses: [], glow: [0],
+      text: 'A number says how many squares in its row or column have track. The first column needs 1 and has it, so the rest is empty. Tap the glowing square to mark it.',
+      ok: function (g) { return g.marks[0] === NO; },
+      done: 'Marked as empty. Tapping the number itself marks the whole row or column for you.' },
+    { title: 'Look for full rows', links: [[5, 1]], crosses: [0, 8, 12], glow: [1, 2, 3],
+      text: 'The top row needs 3, and only three squares are left. So they all have track. Drag across all three.',
+      ok: function (g) { return joined(g, [[1, 2], [2, 3]]); },
+      done: 'Right. A number turns green when it has all its track.' },
+    { title: 'Finish the railway', links: [[5, 1], [1, 2], [2, 3]], crosses: [0, 8, 12], glow: [3, 7, 11, 10],
+      text: 'The last column needs 3, but the last row has its one piece already. So go down, then turn back to B. Drag through the glowing squares.',
+      ok: function (g) { return T.inspect(g, g.links).solved; },
+      done: 'The railway is open! There is always one answer, and you never have to guess.' },
+    { title: 'Good to know', links: [[5, 1], [1, 2]], crosses: [0, 8, 12], dots: [7], glow: [],
+      text: 'Tap a square with track to lift it. Tap a blank square twice for a dot: track goes here, but you don\'t know which way yet. If you are stuck, tap "Hint". On a keyboard, the arrows move, Shift with an arrow lays track, and Space marks.' }
+  ];
+  var helpAt = 0;
+
+  function showHelp(i) {
+    helpAt = i;
+    var h = HELP[i], finished = false;
+    $('help-back').disabled = i === 0;
+    $('help-step').textContent = (i + 1) + ' of ' + HELP.length;
+    $('help-topic').textContent = h.title;
+    $('help-text').textContent = h.text;
+    $('help-next').textContent = i < HELP.length - 1 ? 'Next' : $('home').hidden ? 'Back to the game' : inProgress() ? 'Done' : 'Play an easy game';
+    var g = { n: 4, path: LESSON.path, fixed: LESSON.fixed, links: T.fixedLinks(LESSON), marks: [] };
+    for (var c = 0; c < 16; c++) g.marks.push(has(h.crosses, c) ? NO : has(h.dots || [], c) ? YES : 0);
+    h.links.forEach(function (p) { g.links.push(T.edge(4, p[0], T.toward(4, p[0], p[1]))); });
+    function paint() {
+      var looks = {};
+      if (!finished) h.glow.forEach(function (c) { looks[c] = 'glow'; });
+      draw(g, looks);
+    }
+    var draw = createBoard($('help-board'), 4, editor(
+      function () { return finished ? null : g; },
+      function () { /* lessons have no undo */ },
+      function (said) {
+        if (h.ok && h.ok(g)) {
+          finished = true;
+          $('help-text').textContent = h.done;
+        } else if (/branch|fixed|stays/.test(said)) $('help-text').textContent = said;
+        else $('help-text').textContent = h.text;
+        paint();
+        if (finished && T.inspect(g, g.links).solved) draw.celebrate(g);
+      }));
+    paint();
+  }
+
+  // -------------------------------------------------------------- Dialogs
+
+  function openDialog(d) {
+    if (d.open) return;
+    d.showModal();
+    // Otherwise the browser outlines the first button, which looks like a hint.
+    d.tabIndex = -1;
+    d.focus();
+  }
+
+  function inProgress() { return !!game && game.state === 'playing' && game.moves > 0; }
+
+  function goHome() {
+    var best = records();
+    var going = inProgress();
+    $('continue').hidden = !going;
+    if (going) $('continue').textContent = 'Continue your ' + LEVELS[game.level].name.toLowerCase() + ' game';
+    $('home-help').classList.toggle('primary', !going && !Object.keys(best).length);
+    $('new-note').textContent = going ? 'This replaces the game you are playing.' : '';
+    $('levels').replaceChildren.apply($('levels'), Object.keys(LEVELS).map(function (k) {
+      var lv = LEVELS[k], b = document.createElement('button');
+      var name = document.createElement('b'), info = document.createElement('small');
+      b.type = 'button';
+      b.dataset.level = k;
+      name.textContent = lv.name;
+      info.textContent = lv.n + ' × ' + lv.n +
+        (best[k] ? '. Won ' + best[k].won + (best[k].alone ? ', ' + best[k].alone + ' without hints' : '') : '');
+      b.append(name, info);
+      b.addEventListener('click', function () { newGame(k); });
+      return b;
+    }));
+    view('home');
+  }
+
+  function openHelp() { showHelp(0); openDialog($('dlg-help')); }
+
+  $('go-home').addEventListener('click', goHome);
+  $('continue').addEventListener('click', function () {
+    show(game);
+    view('game');
+    render('Your game is where you left it.');
+  });
+  $('again').addEventListener('click', function () { newGame(game.level); });
+  $('help').addEventListener('click', openHelp);
+  $('home-help').addEventListener('click', openHelp);
+  $('help-next').addEventListener('click', function () {
+    if (helpAt < HELP.length - 1) { showHelp(helpAt + 1); return; }
+    $('dlg-help').close();
+    if (!$('home').hidden) { if (inProgress()) goHome(); else newGame('easy'); }
+  });
+  $('help-back').addEventListener('click', function () { if (helpAt > 0) showHelp(helpAt - 1); });
+  $('hint').addEventListener('click', onHint);
+  $('undo').addEventListener('click', onUndo);
+  $('giveup').addEventListener('click', function () { openDialog($('dlg-giveup')); });
+  $('giveup-yes').addEventListener('click', function () { $('dlg-giveup').close(); finish('lost'); });
+  document.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', function () { b.closest('dialog').close(); });
+  });
+
+  // ---------------------------------------------------------------- Start
+
+  var saved = load(SAVE);
+  if (validGame(saved)) game = saved;
+  goHome();
+
+  // Offline use needs a web address; a copy opened as a file is offline already.
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* plays online only */ });
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tracks</title>
+<meta name="description" content="Lay a railway from A to B, using the numbers on the edges. Works offline.">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Games">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<div id="home" hidden>
+  <a id="all-games" href="index.html"><span aria-hidden="true">‹ </span>All games</a>
+  <svg viewBox="8 8 84 84" width="96" height="96" aria-hidden="true"><rect x="14" y="14" width="72" height="72" rx="6" fill="#24272f"/><path d="M38 14v72M62 14v72M14 38h72M14 62h72" stroke="#3d424e"/><path d="M14 26h24a12 12 0 0 1 12 12v24a12 12 0 0 0 12 12h24" fill="none" stroke="#c98b4a" stroke-width="16" stroke-dasharray="3.5 5"/><g fill="none" stroke="#f0ede6" stroke-width="2.5"><path d="M14 20.500h24a17.500 17.500 0 0 1 17.500 17.500v24a6.500 6.500 0 0 0 6.500 6.500h24"/><path d="M14 31.500h24a6.500 6.500 0 0 1 6.500 6.500v24a17.500 17.500 0 0 0 17.500 17.500h24"/></g></svg>
+  <h1>Tracks</h1>
+  <p>Lay a railway from A to B. The numbers say how many squares of each row and column have track.</p>
+  <button type="button" id="continue" class="primary"></button>
+  <button type="button" id="home-help">How to play</button>
+  <h2>New game</h2>
+  <p id="new-note"></p>
+  <div id="levels"></div>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <button type="button" id="go-home"><span aria-hidden="true">‹ </span>Back</button>
+    <h1>Tracks</h1>
+    <button type="button" id="help">How to play</button>
+  </header>
+  <main>
+    <div id="board" class="board"></div>
+    <section id="panel" aria-label="Game controls">
+      <p id="counts"></p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="tools">
+        <p id="tip">Drag to lay track. Tap a square to mark or clear it.</p>
+        <div id="actions">
+          <button type="button" id="giveup">Give up</button>
+          <button type="button" id="undo">Undo</button>
+          <button type="button" id="hint">Hint</button>
+        </div>
+      </div>
+      <button type="button" id="again" class="primary" hidden>Play again</button>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg-giveup" aria-labelledby="giveup-title">
+  <h2 id="giveup-title">Show the answer?</h2>
+  <p>This ends the game and shows the whole railway.</p>
+  <div class="row">
+    <button type="button" data-close>Keep playing</button>
+    <button type="button" id="giveup-yes" class="primary">Show answer</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-help" aria-labelledby="help-title">
+  <div id="help-head">
+    <h2 id="help-title">How to play</h2>
+    <span id="help-step"></span>
+    <button type="button" data-close id="help-close" aria-label="Close how to play">✕</button>
+  </div>
+  <h3 id="help-topic"></h3>
+  <p id="help-text" aria-live="polite"></p>
+  <div id="help-board" class="board"></div>
+  <div class="row">
+    <button type="button" id="help-back">Back</button>
+    <button type="button" id="help-next" class="primary">Next</button>
+  </div>
+</dialog>
+
+<noscript>Tracks needs JavaScript to run.</noscript>
+<script>/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
