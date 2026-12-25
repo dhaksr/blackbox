@@ -636,7 +636,7 @@
     if (scores && Number.isSafeInteger(scores[k]) && scores[k] > 0) best[k] = scores[k];
   });
   $('hint').textContent = mouse ? 'Move the mouse or press the left and right arrow keys to turn the beam. P pauses.'
-    : 'Slide a finger to turn the beam. Under the picture works too.';
+    : 'Slide a finger to turn the beam.';
   showSound();
   goHome();
 
