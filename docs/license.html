@@ -49,7 +49,8 @@ main { max-width: 560px; padding-top: 8px; }
 p { margin: 0 0 16px; }
 h1 { margin-bottom: 8px; }
 h2 { margin-top: 24px; }
-a { color: var(--accent); overflow-wrap: anywhere; }
+a { color: var(--accent); }
+b { overflow-wrap: anywhere; }
 a:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #back { display: flex; align-items: center; gap: 5px; width: max-content; min-height: 44px; font-weight: 600; text-decoration: none; }
 label { display: block; margin-bottom: 4px; font-weight: 600; }
@@ -104,7 +105,8 @@ SOFTWARE.</p>
 (function () {
   'use strict';
   var GAMES = {"2048":"2048","black-box":"Black Box","rule-breaker":"Rule Breaker","liars-grid":"Liar's Grid","jelly-fleet":"Jelly Fleet"};
-  var EMAIL = 'address-to-come@example.com';
+  // Never written out in full, in the page or in its links, to keep it from spammers.
+  var EMAIL = ['support.blackbox12', 'gmail.com'].join(String.fromCharCode(64));
 
   function $(id) { return document.getElementById(id); }
 
@@ -119,15 +121,18 @@ SOFTWARE.</p>
   function report() {
     return 'What happened:\n' + $('what').value.trim() + '\n\n' +
       'Where: ' + $('game').value + '\n' +
-      'Version: df30964563\n' +
+      'Version: f3583d1e2d\n' +
       'Browser: ' + navigator.userAgent + '\n' +
       'Window: ' + innerWidth + ' x ' + innerHeight + '\n';
   }
 
   if ($('send')) {
     $('send').addEventListener('click', function () {
-      this.href = 'mailto:' + EMAIL + '?subject=' + encodeURIComponent('Bug report: ' + $('game').value) +
-        '&body=' + encodeURIComponent(report().replace(/\n/g, '\r\n'));
+      var link = this;
+      link.href = 'mailto:' + EMAIL + '?subject=' + ($('what')
+        ? encodeURIComponent('Bug report: ' + $('game').value) + '&body=' + encodeURIComponent(report().replace(/\n/g, '\r\n'))
+        : encodeURIComponent('Offline Games'));
+      setTimeout(function () { link.href = '#send'; }, 0);
     });
   }
 

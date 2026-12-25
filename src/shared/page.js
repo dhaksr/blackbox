@@ -1,7 +1,8 @@
 (function () {
   'use strict';
   var GAMES = /*GAMES*/;
-  var EMAIL = '/*EMAIL*/';
+  // Never written out in full, in the page or in its links, to keep it from spammers.
+  var EMAIL = ['/*EMAIL_NAME*/', '/*EMAIL_HOST*/'].join(String.fromCharCode(64));
 
   function $(id) { return document.getElementById(id); }
 
@@ -23,8 +24,11 @@
 
   if ($('send')) {
     $('send').addEventListener('click', function () {
-      this.href = 'mailto:' + EMAIL + '?subject=' + encodeURIComponent('Bug report: ' + $('game').value) +
-        '&body=' + encodeURIComponent(report().replace(/\n/g, '\r\n'));
+      var link = this;
+      link.href = 'mailto:' + EMAIL + '?subject=' + ($('what')
+        ? encodeURIComponent('Bug report: ' + $('game').value) + '&body=' + encodeURIComponent(report().replace(/\n/g, '\r\n'))
+        : encodeURIComponent('Offline Games'));
+      setTimeout(function () { link.href = '#send'; }, 0);
     });
   }
 

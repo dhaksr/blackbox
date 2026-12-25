@@ -34,7 +34,7 @@ function gamePage(id) {
 }
 
 function infoPage(id, ready) {
-  const { email } = JSON.parse(src('site.json'));
+  const { emailName, emailHost } = JSON.parse(src('site.json'));
   const options = ['Home page', ...ready.map((g) => g.name)].map((name) => `    <option>${name}</option>`);
   const licence = () => src('license/simon-tatham-puzzles.txt').trim().split(/\n\s*\n/)
     .map((p) => `    <p>${p.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join('\n');
@@ -45,7 +45,9 @@ function infoPage(id, ready) {
     .replace('<!--OPTIONS-->', () => options.join('\n'))
     .replace('<!--TATHAM-->', () => ready.filter((g) => g.rules === 'tatham').map((g) => g.name).join(', '))
     .replace('<!--LICENCE-->', licence)
-    .replaceAll('/*EMAIL*/', () => email);
+    .replace('/*EMAIL_NAME*/', () => emailName)
+    .replace('/*EMAIL_HOST*/', () => emailHost)
+    .replace('/*EMAIL*/', () => `${emailName} AT ${emailHost}`);
 }
 
 function gameCard(g) {

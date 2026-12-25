@@ -17,3 +17,10 @@ test('every file kept for offline use exists', () => {
   assert.ok(files.length > 5);
   files.forEach((f) => assert.ok(existsSync(doc(f === './' ? 'index.html' : f)), f));
 });
+
+test('the email address is in no page in full, so that spammers cannot collect it', () => {
+  const { emailName, emailHost } = JSON.parse(readFileSync(new URL('../src/site.json', import.meta.url), 'utf8'));
+  for (const [name, content] of Object.entries(build())) {
+    assert.ok(!content.includes(emailName + '@') && !content.includes('@' + emailHost) && !content.includes('mailto:' + emailName), name);
+  }
+});

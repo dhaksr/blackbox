@@ -3,14 +3,19 @@ import { readFileSync } from 'node:fs';
 
 const read = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 const games = JSON.parse(read('games.json')).flatMap((g) => g.games).filter((g) => g.ready);
-const { email } = JSON.parse(read('site.json'));
+const { emailName, emailHost } = JSON.parse(read('site.json'));
+const email = [emailName, emailHost].join('@'), shown = `${emailName} AT ${emailHost}`;
 const tap = async (page, loc) => ((await page.evaluate(() => navigator.maxTouchPoints > 0)) ? loc.tap() : loc.click());
 
 /** Where Open email leads, without leaving for an email app. */
 async function mail(page) {
-  await page.evaluate(() => document.addEventListener('click', (e) => { if (e.target.closest('a[href^=mailto]')) e.preventDefault(); }));
-  await tap(page, page.locator('.row a'));
-  const url = new URL(await page.locator('.row a').getAttribute('href'));
+  await page.evaluate(() => document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href^=mailto]');
+    if (link) { window.mailed = link.href; e.preventDefault(); }
+  }));
+  await tap(page, page.locator('#send'));
+  await expect(page.locator('#send')).toHaveAttribute('href', '#send');
+  const url = new URL(await page.evaluate(() => window.mailed));
   const part = (name) => decodeURIComponent((new RegExp(`[?&]${name}=([^&]*)`).exec(url.search) || [])[1] || '');
   return { to: url.pathname, subject: part('subject'), body: part('body') };
 }
@@ -45,7 +50,7 @@ test('a bug report is an email with what the person wrote and what we need', asy
 
 test('contact shows the same address', async ({ page }) => {
   await page.goto('./contact.html');
-  await expect(page.getByRole('link', { name: email })).toBeVisible();
+  await expect(page.locator('#address')).toHaveText(shown);
   expect((await mail(page)).to).toBe(email);
 });
 
