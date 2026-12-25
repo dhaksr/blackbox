@@ -11,6 +11,7 @@ Small games in the browser, for phones and computers, that work without internet
 | Puzzles | Inertia | As in [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/doc/inertia.html), a game by Ben Olmstead; a separate implementation. The ball slides until something stops it. Collect every gem and avoid the mines. Every puzzle can be solved. Easy has no dead ends, Medium has a few and Hard has more |
 | Puzzles | Tracks | As in [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/doc/tracks.html); a separate implementation. Lay one railway from A to B; the numbers say how many squares of each row and column have track. Every puzzle has one answer, found without guessing |
 | Numbers | 2048 | Slide all the tiles; equal numbers join. New tiles are 2 (nine in ten) or 4. Easy is 5 × 5 and Medium 4 × 4, both to 2048; Hard is 3 × 3, to 256 |
+| Cards & dice | Bluff the Box | Liar's dice against three computer players. A bid says how many dice of one number all the boxes hold; raise it or call bluff, and whoever is wrong loses a die. Each player has a secret habit, new every game. Easy has 3 dice each and 3 possible habits, Medium 4 and 5, Hard 5 and 7 |
 | Arcade | Jelly Fleet | Steer, fire and pop the fleet before it lands. Three levels, endless waves, a queen every fifth |
 | Arcade | Last Lighthouse | Turn one beam. Ships in the light sail home, ships in the dark drift onto the rocks, and pirates must be kept dark. Three levels, endless nights, a storm every fifth |
 
