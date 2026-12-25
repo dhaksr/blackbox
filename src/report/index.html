@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Report a bug - Offline Games</title>
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Games">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+  <a id="back" href="index.html"><span aria-hidden="true">‹</span><span id="back-name">All games</span></a>
+  <h1>Report a bug</h1>
+  <p>Tell us what went wrong. This opens your email app with the report filled in, and nothing is sent until you press Send there.</p>
+  <label for="game">Where did it happen?</label>
+  <select id="game">
+<!--OPTIONS-->
+  </select>
+  <label for="what">What happened?</label>
+  <textarea id="what" maxlength="1000" placeholder="What did you do, and what did you see?"></textarea>
+  <div class="row">
+    <a id="send" href="#send">Open email</a>
+    <button type="button" id="copy">Copy report</button>
+  </div>
+  <p id="status" role="status"></p>
+  <p class="note">If no email app opens, copy the report and send it to <b>/*EMAIL*/</b>.</p>
+  <p class="note">The report includes the game version, your browser and your window size, to help find the cause. You can remove them before sending.</p>
+</main>
+<script>/*APP*/</script>
+</body>
+</html>

@@ -126,6 +126,9 @@ dialog::backdrop { background: #000a; }
   h1 { font-size: 1.1rem; }
   #counts { font-size: .85rem; gap: 2px 6px; }
 }
+.links { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 20px; margin-top: 20px; border-top: 1px solid var(--line); padding-top: 4px; }
+.links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); touch-action: manipulation; }
+.links a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -150,6 +153,7 @@ dialog::backdrop { background: #000a; }
   <h2>New game</h2>
   <p id="new-note"></p>
   <div id="levels"></div>
+  <nav class="links" aria-label="About these games"><a href="report.html?from=jelly-fleet">Report a bug</a><a href="contact.html?from=jelly-fleet">Contact us</a><a href="license.html?from=jelly-fleet">License</a></nav>
 </div>
 
 <div id="app" hidden>

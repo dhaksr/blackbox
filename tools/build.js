@@ -1,6 +1,7 @@
 // Joins src/ into finished pages in docs/, one file each. Run: npm run build
 //   src/home/     -> docs/index.html and docs/sw.js
 //   src/<game>/   -> docs/<game>.html, for each ready game in src/games.json
+//   src/report/, src/contact/, src/license/ -> docs/, linked from every page above
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -8,12 +9,45 @@ import { fileURLToPath } from 'node:url';
 const src = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 const SHARED = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
+const INFO = { report: 'Report a bug', contact: 'Contact us', license: 'License' };
+
 function page(dir, engine) {
   let html = src(dir + '/index.html')
-    .replace('/*STYLE*/', () => '\n' + src(dir + '/style.css'))
+    .replace('/*STYLE*/', () => '\n' + src(dir + '/style.css') + src('shared/links.css'))
     .replace('/*APP*/', () => '\n' + src(dir + '/app.js'));
   if (engine) html = html.replace('/*ENGINE*/', () => '\n' + src(dir + '/engine.js'));
   return html;
+}
+
+/** The links to the pages in INFO; they lead back to the game they came from. */
+function links(game) {
+  const to = Object.entries(INFO).map(([id, name]) => `<a href="${id}.html${game ? '?from=' + game : ''}">${name}</a>`);
+  return `  <nav class="links" aria-label="About these games">${to.join('')}</nav>\n`;
+}
+
+/** A game gets the links at the end of its start page, below the levels. */
+function gamePage(id) {
+  const end = '<div id="levels"></div>\n';
+  const html = page(id, true);
+  if (html.split(end).length !== 2) throw new Error(`src/${id}/index.html needs one ${end.trim()} on a line of its own, for the links below it`);
+  return html.replace(end, () => end + links(id));
+}
+
+function infoPage(id, ready) {
+  const { emailName, emailHost } = JSON.parse(src('site.json'));
+  const options = ['Home page', ...ready.map((g) => g.name)].map((name) => `    <option>${name}</option>`);
+  const licence = () => src('license/simon-tatham-puzzles.txt').trim().split(/\n\s*\n/)
+    .map((p) => `    <p>${p.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join('\n');
+  return src(id + '/index.html')
+    .replace('/*STYLE*/', () => '\n' + src('home/style.css') + src('shared/page.css'))
+    .replace('/*APP*/', () => '\n' + src('shared/page.js'))
+    .replace('/*GAMES*/', () => JSON.stringify(Object.fromEntries(ready.map((g) => [g.id, g.name]))))
+    .replace('<!--OPTIONS-->', () => options.join('\n'))
+    .replace('<!--TATHAM-->', () => ready.filter((g) => g.rules === 'tatham').map((g) => g.name).join(', '))
+    .replace('<!--LICENCE-->', licence)
+    .replace('/*EMAIL_NAME*/', () => emailName)
+    .replace("'/*EMAIL_HOST*/'", () => emailHost.map((part) => `'${part}'`).join(', '))
+    .replace('/*EMAIL*/', () => `${emailName} AT ${emailHost.join(' DOT ')}`);
 }
 
 function gameCard(g) {
@@ -36,13 +70,16 @@ export function build() {
   const genres = JSON.parse(src('games.json'));
   const ready = genres.flatMap((g) => g.games).filter((g) => g.ready);
   const out = {};
-  for (const g of ready) out[g.id + '.html'] = page(g.id, true);
+  for (const g of ready) out[g.id + '.html'] = gamePage(g.id);
   out['index.html'] = page('home', false)
-    .replace('<!--GAMES-->', () => `  <div id="genres">\n${genres.map(genreSection).join('\n')}\n  </div>`);
+    .replace('<!--GAMES-->', () => `  <div id="genres">\n${genres.map(genreSection).join('\n')}\n  </div>`)
+    .replace('</main>', () => links() + '</main>');
+  for (const id of Object.keys(INFO)) out[id + '.html'] = infoPage(id, ready);
 
   // A new version name makes phones fetch the whole new set together.
   const version = createHash('sha256').update(JSON.stringify(out)).digest('hex').slice(0, 10);
-  const files = ['./', ...ready.map((g) => g.id + '.html'), ...SHARED];
+  for (const id of Object.keys(INFO)) out[id + '.html'] = out[id + '.html'].replace('/*VERSION*/', () => version);
+  const files = ['./', ...ready.map((g) => g.id + '.html'), ...Object.keys(INFO).map((id) => id + '.html'), ...SHARED];
   out['sw.js'] = src('home/sw.js')
     .replace('/*VERSION*/', () => version)
     .replace('/*FILES*/', () => files.map((f) => `'${f}'`).join(', '));
