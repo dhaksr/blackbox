@@ -62,7 +62,7 @@ function genreSection(g) {
   const body = g.games.length
     ? `    <ul>\n${g.games.map(gameCard).join('\n')}\n    </ul>`
     : '    <p class="empty">Coming soon</p>';
-  return `  <section>\n    <h2>${g.genre}</h2>\n${body}\n  </section>`;
+  return `  <section>\n    <h2>${g.genre.replace('&', '&amp;')}</h2>\n${body}\n  </section>`;
 }
 
 /** Returns every built file: name in docs/ -> content. */

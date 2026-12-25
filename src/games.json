@@ -5,6 +5,8 @@
       { "id": "black-box", "name": "Black Box", "text": "Fire lasers to find the hidden balls", "ready": true, "rules": "tatham" },
       { "id": "rule-breaker", "name": "Rule Breaker", "text": "Work out the secret rule", "ready": true },
       { "id": "liars-grid", "name": "Liar's Grid", "text": "Find the mines, but one number in every row is lying", "ready": true },
+      { "id": "two-at-once", "name": "Two at Once", "text": "One swipe moves two characters in two mazes", "ready": true },
+      { "id": "inertia", "name": "Inertia", "text": "Slide the ball to every gem, and plan where it stops", "ready": true, "rules": "tatham" },
       { "id": "tracks", "name": "Tracks", "text": "Lay a railway from A to B", "rules": "tatham", "ready": true }
     ]
   },
@@ -15,7 +17,12 @@
     ]
   },
   { "genre": "Words", "games": [] },
-  { "genre": "Cards", "games": [] },
+  {
+    "genre": "Cards & dice",
+    "games": [
+      { "id": "bluff-the-box", "name": "Bluff the Box", "text": "Bluff three boxes about their hidden dice, and learn their habits", "ready": true }
+    ]
+  },
   { "genre": "Board games", "games": [] },
   {
     "genre": "Arcade",

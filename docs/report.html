@@ -78,8 +78,11 @@ textarea { min-height: 130px; resize: vertical; }
     <option>Black Box</option>
     <option>Rule Breaker</option>
     <option>Liar's Grid</option>
+    <option>Two at Once</option>
+    <option>Inertia</option>
     <option>Tracks</option>
     <option>2048</option>
+    <option>Bluff the Box</option>
     <option>Jelly Fleet</option>
     <option>Last Lighthouse</option>
   </select>
@@ -96,7 +99,7 @@ textarea { min-height: 130px; resize: vertical; }
 <script>
 (function () {
   'use strict';
-  var GAMES = {"2048":"2048","black-box":"Black Box","rule-breaker":"Rule Breaker","liars-grid":"Liar's Grid","tracks":"Tracks","jelly-fleet":"Jelly Fleet","last-lighthouse":"Last Lighthouse"};
+  var GAMES = {"2048":"2048","black-box":"Black Box","rule-breaker":"Rule Breaker","liars-grid":"Liar's Grid","two-at-once":"Two at Once","inertia":"Inertia","tracks":"Tracks","bluff-the-box":"Bluff the Box","jelly-fleet":"Jelly Fleet","last-lighthouse":"Last Lighthouse"};
   // Never written out in full, in the page or in its links, to keep it from spammers.
   var HOST = ['gmail', 'com'].join('.');
   var EMAIL = 'support.blackbox12' + String.fromCharCode(64) + HOST;
@@ -114,7 +117,7 @@ textarea { min-height: 130px; resize: vertical; }
   function report() {
     return 'What happened:\n' + $('what').value.trim() + '\n\n' +
       'Where: ' + $('game').value + '\n' +
-      'Version: a9deb93916\n' +
+      'Version: 78cf80e4be\n' +
       'Browser: ' + navigator.userAgent + '\n' +
       'Window: ' + innerWidth + ' x ' + innerHeight + '\n';
   }

@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Two at Once</title>
+<meta name="description" content="One swipe moves two characters in two different mazes. Get both home without either falling. Works offline.">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Games">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3efe6; --card: #fffdf8; --ink: #22242a; --soft: #5d5f66; --line: #cbc4b4;
+  --accent: #1f5f8b; --accent-ink: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191b20; --card: #23262d; --ink: #f0ede6; --soft: #b0b2ba; --line: #454954;
+    --accent: #8cc8f0; --accent-ink: #10212e;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+/* No pull-to-refresh or bounce when a swipe misses the board. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 1000px; margin: 0 auto; padding: 8px; }
+h1 { font-size: 1.25rem; margin: 0; }
+h2 { font-size: 1.5rem; margin: 0; }
+p { margin: 0; }
+
+button {
+  font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; min-height: 44px; padding: 6px 14px; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Swipes count anywhere below the header, so the browser must not scroll there. */
+#play {
+  position: relative; padding: 8px; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+/* Two boards of --n squares each way: one above the other on a tall screen, or else side by side. */
+.pair {
+  --h: 100vh;
+  --size: max(130px, min(50vw - 14px, var(--h) - 236px, 480px));
+  display: flex; justify-content: center; gap: 12px; touch-action: none;
+}
+@supports (height: 100dvh) { .pair { --h: 100dvh; } }
+@media (max-aspect-ratio: 7/10) {
+  .pair { --size: max(130px, min(100vw - 16px, (var(--h) - 252px) / 2, 480px)); flex-direction: column; align-items: center; }
+}
+.board {
+  position: relative; flex: none; width: var(--size); height: var(--size);
+  -webkit-user-select: none; user-select: none;
+}
+.sun { --floor: #f6e7c4; --odd: #efdbaf; --wall: #6d4a1f; --home: #f08a1d; --house: #fff; }
+.moon { --floor: #38426b; --odd: #323b61; --wall: #b9c6f5; --home: #7f93e6; --house: #fff; }
+.maze { display: block; width: 100%; height: 100%; }
+.floor { fill: var(--floor); }
+.odd { fill: var(--odd); }
+.walls { fill: none; stroke: var(--wall); stroke-width: .1; stroke-linecap: round; stroke-linejoin: round; }
+.hole { fill: #07080b; }
+.rim { fill: none; stroke: var(--wall); stroke-width: .05; stroke-linecap: round; }
+.home { fill: var(--home); }
+.house { fill: none; stroke: var(--house); stroke-width: .08; stroke-linecap: round; stroke-linejoin: round; }
+/* The drawing has a margin of .06 of a square all round, for the outer wall. */
+.layer { position: absolute; inset: calc(var(--size) * .06 / (var(--n) + .12)); pointer-events: none; }
+.who { position: absolute; left: 0; top: 0; width: calc(100% / var(--n)); height: calc(100% / var(--n)); transition: transform .13s ease-in-out; }
+.who svg { display: block; width: 100%; height: 100%; padding: 5%; filter: drop-shadow(0 1px 1px #0006); }
+.sun .body { fill: #ffc42e; stroke: #a85a00; stroke-width: 1.2; }
+.rays { stroke: #a85a00; stroke-width: 2.4; stroke-linecap: round; }
+.moon .body { fill: #f4f1dc; stroke: #11162e; stroke-width: 1.2; stroke-linejoin: round; }
+.smile { fill: none; stroke: #22242a; stroke-width: 1.6; stroke-linecap: round; }
+.who.bump svg { animation: bump .2s ease-out; }
+.who.fallen svg { animation: fallen .35s .1s ease-in both; }
+.who.cheer svg { animation: cheer .4s .12s ease-out 2; }
+@keyframes bump { 40% { transform: translate(var(--dx), var(--dy)); } }
+@keyframes fallen { to { transform: scale(0) rotate(200deg); } }
+@keyframes cheer { 40% { transform: translateY(-16%) scale(1.12); } }
+
+#panel { max-width: 520px; margin: 10px auto 0; }
+@media (max-width: 359px) {
+  header button { padding: 6px 8px; font-size: .9rem; white-space: nowrap; }
+  h1 { font-size: 1.1rem; white-space: nowrap; }
+  #status { font-size: .95rem; }
+}
+#counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; color: var(--soft); }
+#counts b { color: var(--ink); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+#status { min-height: 2.8em; margin: 2px 0 6px; display: flex; align-items: center; justify-content: center; text-align: center; }
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover { filter: brightness(1.08); }
+}
+/* For screen readers and switch controls, where a swipe means something else. */
+.arrows { display: flex; gap: 8px; margin-top: 8px; }
+.arrows button { flex: 1; padding: 6px; }
+.arrows:not(:focus-within) {
+  position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+.row { display: flex; gap: 8px; }
+.row button { flex: 1; }
+#playing button { padding: 6px; white-space: nowrap; }
+
+#home { max-width: 420px; margin: 0 auto; padding: 20px 16px; text-align: center; }
+#all-games { display: flex; align-items: center; gap: 5px; width: max-content; min-height: 44px; margin-top: -12px; color: var(--accent); font-weight: 600; text-decoration: none; }
+#home h1 { font-size: 2rem; margin: 4px 0; }
+#home h2 { font-size: 1.25rem; margin: 22px 0 4px; }
+#home > button { width: 100%; min-height: 52px; margin-top: 10px; }
+#home p { color: var(--soft); }
+#new-note:not(:empty) { margin-bottom: 8px; }
+#levels { display: grid; gap: 8px; margin-bottom: 16px; }
+#levels button { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; text-align: left; }
+#levels small { color: var(--soft); font-size: .9rem; text-align: right; }
+
+dialog {
+  border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink);
+  width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 18px;
+}
+dialog:focus { outline: none; }
+dialog::backdrop { background: #000a; }
+#help-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+#help-head h2 { font-size: 1.25rem; margin: 0 auto 0 0; }
+#help-close { width: 44px; padding: 0; }
+#help-step { color: var(--soft); font-size: .9rem; }
+#help-topic { font-size: 1.05rem; margin: 0 0 4px; }
+#help-text { min-height: 5.6em; margin-bottom: 12px; }
+#dlg-help .pair { --size: min(170px, 50vw - 42px, 100vh - 330px); flex-direction: row; margin-bottom: 16px; }
+
+@media (orientation: landscape) and (max-height: 620px) {
+  #play { display: flex; justify-content: center; align-items: center; gap: 16px; }
+  #play .pair { --size: max(130px, min(50vw - 128px, var(--h) - 76px, 480px)); flex: none; }
+  #panel { flex: 0 1 200px; margin: 0; }
+  #panel .row { flex-wrap: wrap; }
+  #panel .row button { flex: 1 1 40%; }
+  #status { min-height: 5.6em; font-size: .95rem; }
+}
+@media (orientation: landscape) and (max-height: 620px) and (min-width: 560px) {
+  #dlg-help { width: min(700px, calc(100vw - 24px)); }
+  #dlg-help[open] { display: grid; grid-template: auto auto 1fr auto auto / 1fr auto; column-gap: 20px; }
+  #help-head { grid-column: 1 / 3; }
+  #help-topic, #help-text, #dlg-help .arrows, #dlg-help .row { grid-column: 1; }
+  #dlg-help .pair { --size: min(170px, 100vh - 130px); grid-column: 2; grid-row: 2 / 6; margin: 0; align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .who { transition: none; }
+  .who.bump svg, .who.cheer svg { animation: none; }
+  .who.fallen svg { animation-duration: .01s; }
+}
+.links { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 20px; margin-top: 20px; border-top: 1px solid var(--line); padding-top: 4px; }
+.links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); touch-action: manipulation; }
+.links a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="home" hidden>
+  <a id="all-games" href="index.html"><span aria-hidden="true">‹ </span>All games</a>
+  <svg viewBox="0 0 100 100" width="96" height="96" aria-hidden="true"><path d="M18 8h32v84H18A10 10 0 0 1 8 82V18A10 10 0 0 1 18 8" fill="#f1dcae"/><path d="M50 8h32a10 10 0 0 1 10 10v64a10 10 0 0 1-10 10H50" fill="#2b3353"/><g stroke="#f08a1d" stroke-width="4" stroke-linecap="round"><path d="M29 19v4M29 45v4M14 34h4M40 34h4M18.500 23.500l2.500 2.500M37 42l2.500 2.500M39.500 23.500L37 26M21 42l-2.500 2.500"/><circle cx="29" cy="34" r="6.500" fill="#ffb52e"/></g><path d="M76 45a13 13 0 1 1-5-22 11 11 0 0 0 5 22" fill="#dfe6ff"/><g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 70h20M31 62l8 8-8 8" stroke="#24272f"/><path d="M60 70h20M73 62l8 8-8 8" stroke="#dfe6ff"/></g></svg>
+  <h1>Two at Once</h1>
+  <p>One swipe moves Sun and Moon, each in their own maze. Get both home, and don't let either fall.</p>
+  <button type="button" id="continue" class="primary"></button>
+  <button type="button" id="home-help">How to play</button>
+  <h2>New game</h2>
+  <p id="new-note"></p>
+  <div id="levels"></div>
+  <nav class="links" aria-label="About these games"><a href="report.html?from=two-at-once">Report a bug</a><a href="contact.html?from=two-at-once">Contact us</a><a href="license.html?from=two-at-once">License</a></nav>
+</div>
+
+<div id="app" hidden>
+<header>
+  <button type="button" id="go-home"><span aria-hidden="true">‹ </span>Back</button>
+  <h1>Two at Once</h1>
+  <button type="button" id="help">How to play</button>
+</header>
+<main id="play">
+  <div id="boards" class="pair"></div>
+  <section id="panel" aria-label="Game controls">
+    <p id="counts"><span>Swipes <b id="swipes">0</b></span><span>Fewest possible <b id="fewest">0</b></span></p>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div class="row" id="playing">
+      <button type="button" id="undo">Undo</button>
+      <button type="button" id="restart">Start again</button>
+      <button type="button" id="hint">Hint</button>
+    </div>
+    <div class="row" id="won" hidden>
+      <button type="button" id="retry">Try again</button>
+      <button type="button" id="next" class="primary">Next puzzle</button>
+    </div>
+    <div class="arrows" role="group" aria-label="Move Sun and Moon">
+      <button type="button" data-dir="left">Left</button>
+      <button type="button" data-dir="up">Up</button>
+      <button type="button" data-dir="down">Down</button>
+      <button type="button" data-dir="right">Right</button>
+    </div>
+  </section>
+</main>
+</div>
+
+<dialog id="dlg-help" aria-labelledby="help-title">
+  <div id="help-head">
+    <h2 id="help-title">How to play</h2>
+    <span id="help-step"></span>
+    <button type="button" id="help-close" aria-label="Close how to play">✕</button>
+  </div>
+  <h3 id="help-topic"></h3>
+  <p id="help-text" aria-live="polite"></p>
+  <div id="help-boards" class="pair"></div>
+  <div class="arrows" role="group" aria-label="Move Sun and Moon in this example">
+    <button type="button" data-dir="left">Left</button>
+    <button type="button" data-dir="up">Up</button>
+    <button type="button" data-dir="down">Down</button>
+    <button type="button" data-dir="right">Right</button>
+  </div>
+  <div class="row">
+    <button type="button" id="help-back">Back</button>
+    <button type="button" id="help-next" class="primary">Next</button>
+  </div>
+</dialog>
+
+<noscript>Two at Once needs JavaScript to run.</noscript>
+<script>
+/*
+ * The rules of Two at Once, with no page code.
+ * A puzzle is { mirror, sides: [sun, moon] }. Each side is a maze of n by n
+ * squares, numbered row by row:
+ *   start, home  squares
+ *   holes        squares that end the walk
+ *   right, down  squares with a wall on their right or lower edge
+ * Where both are is written [sun square, moon square], or -1 for one that fell.
+ */
+(function (root) {
+  'use strict';
+  // moves is the range that the shortest solution has to be in.
+  var LEVELS = {
+    easy: { name: 'Easy', n: 4, holes: 2, moves: [6, 8], mirror: false },
+    medium: { name: 'Medium', n: 5, holes: 3, moves: [11, 14], mirror: false },
+    hard: { name: 'Hard', n: 6, holes: 4, moves: [16, 20], mirror: true }
+  };
+  var WALLS = 0.18; // how many of the inner edges are walls
+  var DIRS = ['up', 'right', 'down', 'left'];
+  var DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+
+  function has(list, v) { return list.indexOf(v) >= 0; }
+
+  /** For every square, where each direction leads: a square, itself if blocked, or -1 for a hole. */
+  function exits(n, side) {
+    var out = [];
+    for (var c = 0; c < n * n; c++) {
+      var x = c % n, y = Math.floor(c / n), to = [];
+      for (var k = 0; k < 4; k++) {
+        var nx = x + DX[k], ny = y + DY[k], o = ny * n + nx;
+        var blocked = nx < 0 || ny < 0 || nx >= n || ny >= n ||
+          has(k % 2 ? side.right : side.down, k === 1 || k === 2 ? c : o);
+        to.push(blocked ? c : has(side.holes, o) ? -1 : o);
+      }
+      out.push(to);
+    }
+    return out;
+  }
+
+  /** The direction one of the two really goes in: in a mirrored puzzle Moon swaps left and right. */
+  function turn(p, who, k) { return p.mirror && who === 1 && k % 2 ? 4 - k : k; }
+
+  /** Moves both one square. */
+  function step(p, at, dir) {
+    var k = DIRS.indexOf(dir);
+    return at.map(function (c, who) { return exits(p.n, p.sides[who])[c][turn(p, who, k)]; });
+  }
+
+  function isHome(p, at) { return at[0] === p.sides[0].home && at[1] === p.sides[1].home; }
+
+  /**
+   * Walks through every position that can be reached from one, without falling.
+   * Returns the shortest way home (null if there is none), and whether home
+   * can still be reached from every one of those positions.
+   */
+  function explore(p, from) {
+    var all = p.n * p.n, maps = [exits(p.n, p.sides[0]), exits(p.n, p.sides[1])];
+    var first = from[0] * all + from[1], goal = p.sides[0].home * all + p.sides[1].home;
+    var how = {}, before = {}, list = [first];
+    how[first] = null;
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      for (var k = 0; k < 4; k++) {
+        var a = maps[0][Math.floor(s / all)][k], b = maps[1][s % all][turn(p, 1, k)];
+        if (a < 0 || b < 0) continue;
+        var o = a * all + b;
+        if (o === s) continue;
+        if (how[o] === undefined) { how[o] = { from: s, dir: DIRS[k] }; list.push(o); }
+        (before[o] = before[o] || []).push(s);
+      }
+    }
+    if (how[goal] === undefined) return { way: null, safe: false };
+    var way = [];
+    for (var h = how[goal]; h; h = how[h.from]) way.unshift(h.dir);
+    var back = [goal], seen = {};
+    seen[goal] = true;
+    for (var j = 0; j < back.length; j++) {
+      (before[back[j]] || []).forEach(function (q) { if (!seen[q]) { seen[q] = true; back.push(q); } });
+    }
+    return { way: way, safe: back.length === list.length };
+  }
+
+  /** The directions of a shortest way home, or null. */
+  function solve(p, from) { return explore(p, from).way; }
+
+  /** Whether every square that isn't a hole can be walked to, so that a maze has no dead rooms. */
+  function connected(n, side) {
+    var map = exits(n, side), list = [side.start];
+    for (var i = 0; i < list.length; i++) {
+      map[list[i]].forEach(function (o) { if (o >= 0 && !has(list, o)) list.push(o); });
+    }
+    return list.length === n * n - side.holes.length;
+  }
+
+  function randomSide(lv, random) {
+    var n = lv.n, side, picked, c;
+    function pick() {
+      do { c = Math.floor(random() * n * n); } while (has(picked, c));
+      picked.push(c);
+      return c;
+    }
+    do {
+      picked = [];
+      side = { start: pick(), home: pick(), holes: [], right: [], down: [] };
+      while (side.holes.length < lv.holes) side.holes.push(pick());
+      for (c = 0; c < n * n; c++) {
+        if (c % n < n - 1 && random() < WALLS) side.right.push(c);
+        if (c < n * (n - 1) && random() < WALLS) side.down.push(c);
+      }
+    } while (!connected(n, side));
+    return side;
+  }
+
+  /**
+   * Makes a puzzle whose shortest solution suits the level. Short of falling,
+   * nothing the player does can make it impossible.
+   */
+  function generate(level, random) {
+    var lv = LEVELS[level], p, found;
+    do {
+      p = { n: lv.n, mirror: lv.mirror, sides: [randomSide(lv, random), randomSide(lv, random)] };
+      found = explore(p, [p.sides[0].start, p.sides[1].start]);
+    } while (!found.safe || found.way.length < lv.moves[0] || found.way.length > lv.moves[1]);
+    return p;
+  }
+
+  /** Whether something read from storage is a puzzle of this level. */
+  function valid(p, level) {
+    var lv = LEVELS[level], all = lv.n * lv.n;
+    function square(c) { return Number.isInteger(c) && c >= 0 && c < all; }
+    function squares(a) { return Array.isArray(a) && a.every(function (c, i) { return square(c) && a.indexOf(c) === i; }); }
+    return !!p && p.n === lv.n && p.mirror === lv.mirror && Array.isArray(p.sides) && p.sides.length === 2 &&
+      p.sides.every(function (s) {
+        return !!s && square(s.start) && square(s.home) && [s.holes, s.right, s.down].every(squares) &&
+          !has(s.holes, s.start) && !has(s.holes, s.home);
+      }) && explore(p, [p.sides[0].start, p.sides[1].start]).safe;
+  }
+
+  root.TwoAtOnce = { LEVELS: LEVELS, DIRS: DIRS, step: step, isHome: isHome, solve: solve, generate: generate, valid: valid };
+})(typeof window === 'undefined' ? globalThis : window);
+</script>
+<script>
+(function () {
+  'use strict';
+  var T = window.TwoAtOnce;
+  var LEVELS = T.LEVELS, DIRS = T.DIRS;
+  var SAVE = 'twoatonce.game';
+  var BEST = 'twoatonce.best';
+  var NAMES = ['Sun', 'Moon'];
+  var KEYS = {
+    ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+    a: 'left', d: 'right', w: 'up', s: 'down'
+  };
+  var MOUSE = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  function $(id) { return document.getElementById(id); }
+
+  /** How to go in a direction on this device; without one, how to go anywhere. */
+  function how(dir) {
+    if (!dir) return MOUSE ? 'Press an arrow key' : 'Swipe';
+    return MOUSE ? 'Press the ' + dir + ' arrow key' : 'Swipe ' + dir;
+  }
+
+  // Storage can be missing or full (private browsing, strict settings). The
+  // game still has to work, it just won't be remembered.
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  }
+  function store(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* not saved */ }
+  }
+
+  // --------------------------------------------------------------- Boards
+
+  var NS = 'http://www.w3.org/2000/svg';
+  function shape(parent, tag, attrs) {
+    var e = document.createElementNS(NS, tag);
+    Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    parent.appendChild(e);
+    return e;
+  }
+
+  var FACE = 'M9.500 11.200v.1M14.500 11.200v.1M9.500 14.200q2.500 2.200 5 0';
+  function face(who) {
+    var s = document.createElementNS(NS, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    if (who === 0) {
+      shape(s, 'path', { class: 'rays', d: 'M12 1.800v3M12 19.200v3M1.800 12h3M19.200 12h3M4.800 4.800l2 2M17.200 17.200l2 2M19.200 4.800l-2 2M6.800 17.200l-2 2' });
+      shape(s, 'circle', { class: 'body', cx: 12, cy: 12, r: 6.8 });
+      shape(s, 'path', { class: 'smile', d: FACE });
+    } else {
+      shape(s, 'path', { class: 'body', d: 'M20 17.500A9.800 9.800 0 1 1 14.500 2.500 8.800 8.800 0 0 0 20 17.500Z' });
+      shape(s, 'path', { class: 'smile', d: 'M6 11v.1M10 11.600v.1M6.300 14.600q2 2 4.200.6' });
+    }
+    return s;
+  }
+
+  /** The maze itself, which never changes during a puzzle. */
+  function drawMaze(n, side) {
+    var s = document.createElementNS(NS, 'svg');
+    s.setAttribute('viewBox', '-0.060 -0.060 ' + (n + 0.12) + ' ' + (n + 0.12));
+    s.setAttribute('class', 'maze');
+    shape(s, 'rect', { class: 'floor', x: 0, y: 0, width: n, height: n });
+    for (var c = 0; c < n * n; c++) {
+      if ((c % n + Math.floor(c / n)) % 2) shape(s, 'rect', { class: 'odd', x: c % n, y: Math.floor(c / n), width: 1, height: 1 });
+    }
+    side.holes.forEach(function (h) {
+      var x = h % n + 0.5, y = Math.floor(h / n) + 0.5;
+      shape(s, 'circle', { class: 'hole', cx: x, cy: y, r: 0.38 });
+      shape(s, 'path', { class: 'rim', d: 'M' + (x - 0.38) + ' ' + y + 'a.38 .38 0 0 1 .76 0' });
+    });
+    var hx = side.home % n, hy = Math.floor(side.home / n);
+    shape(s, 'rect', { class: 'home', x: hx + 0.08, y: hy + 0.08, width: 0.84, height: 0.84, rx: 0.14 });
+    shape(s, 'path', { class: 'house', d: 'M' + (hx + 0.2) + ' ' + (hy + 0.5) + 'l.3-.28 .3 .28M' + (hx + 0.29) + ' ' + (hy + 0.45) + 'v.32h.42v-.32' });
+    var d = 'M0 0H' + n + 'V' + n + 'H0Z';
+    side.right.forEach(function (c) { d += 'M' + (c % n + 1) + ' ' + Math.floor(c / n) + 'v1'; });
+    side.down.forEach(function (c) { d += 'M' + (c % n) + ' ' + (Math.floor(c / n) + 1) + 'h1'; });
+    shape(s, 'path', { class: 'walls', d: d });
+    return s;
+  }
+
+  /** Shows a puzzle's two mazes in el, and moves the two about in them. */
+  function createPair(el, p) {
+    var n = p.n, spots = [];
+    var boards = p.sides.map(function (side, who) {
+      var b = document.createElement('div'), layer = document.createElement('div'), spot = document.createElement('div');
+      b.className = 'board ' + (who ? 'moon' : 'sun');
+      b.setAttribute('role', 'img');
+      layer.className = 'layer';
+      spot.className = 'who';
+      spot.appendChild(face(who));
+      layer.appendChild(spot);
+      b.append(drawMaze(n, side), layer);
+      spots.push(spot);
+      return b;
+    });
+    el.style.setProperty('--n', n);
+    el.replaceChildren.apply(el, boards);
+
+    function place(who, c) {
+      spots[who].style.transform = 'translate(' + (c % n) * 100 + '%,' + Math.floor(c / n) * 100 + '%)';
+    }
+    function animate(who, name) {
+      var s = spots[who];
+      s.className = 'who';
+      void s.offsetWidth; // lets the same animation start over
+      s.className = 'who ' + name;
+    }
+    function spotName(c) { return 'row ' + (Math.floor(c / n) + 1) + ', column ' + (c % n + 1); }
+    function label(at) {
+      var around = DIRS.map(function (dir) { return at.indexOf(-1) >= 0 ? null : T.step(p, at, dir); });
+      boards.forEach(function (b, who) {
+        var side = p.sides[who], says = NAMES[who] + "'s maze, " + n + ' by ' + n + '. ';
+        if (at[who] < 0) says += NAMES[who] + ' fell. ';
+        else says += NAMES[who] + ' is at ' + spotName(at[who]) + (at[who] === side.home ? ', home' : '') + '. ';
+        if (around[0]) {
+          says += DIRS.map(function (dir, k) {
+            var to = around[k][who];
+            return dir + ' ' + (to < 0 ? 'hole' : to === at[who] ? 'wall' : 'free');
+          }).join(', ') + '. ';
+        }
+        b.setAttribute('aria-label', says + 'Home is at ' + spotName(side.home) + '. Holes: ' +
+          (side.holes.map(spotName).join('; ') || 'none') + '.');
+      });
+    }
+
+    return {
+      /** Puts both somewhere, without showing a move. */
+      put: function (at) {
+        at.forEach(function (c, who) { spots[who].className = 'who'; if (c >= 0) place(who, c); });
+        label(at);
+      },
+      /** Shows a move. dir is where the player swiped. */
+      move: function (from, to, dir) {
+        to.forEach(function (c, who) {
+          var k = DIRS.indexOf(dir);
+          if (p.mirror && who && k % 2) k = 4 - k;
+          var dx = [0, 1, 0, -1][k], dy = [-1, 0, 1, 0][k];
+          if (c < 0) {
+            place(who, from[who] + dx + dy * n);
+            animate(who, 'fallen');
+          } else if (c === from[who]) {
+            spots[who].style.setProperty('--dx', dx * 14 + '%');
+            spots[who].style.setProperty('--dy', dy * 14 + '%');
+            animate(who, 'bump');
+          } else {
+            spots[who].className = 'who';
+            place(who, c);
+          }
+        });
+        label(to);
+      },
+      cheer: function () { animate(0, 'cheer'); animate(1, 'cheer'); }
+    };
+  }
+
+  // ----------------------------------------------------------------- Game
+
+  // What is saved: the puzzle, the swipes made so far, how many hints were
+  // taken, and whether this puzzle is already in the records.
+  // trail is every position on the way, worked out again from the swipes.
+  var game = null, trail = [], fewest = 0, pair = null;
+  var hinted = false; // the hint for this very position is on show
+
+  function now() { return trail[trail.length - 1]; }
+  function fallen(at) { return at.indexOf(-1) >= 0; }
+  function state() { return fallen(now()) ? 'fell' : T.isHome(game.puzzle, now()) ? 'won' : 'playing'; }
+  function starts(p) { return p.sides.map(function (s) { return s.start; }); }
+  function isCount(v) { return Number.isSafeInteger(v) && v >= 0; }
+
+  /** The positions along a path, or null if it isn't one a player could have made. */
+  function follow(p, path) {
+    var list = [starts(p)];
+    for (var i = 0; i < path.length; i++) {
+      var at = list[i];
+      if (fallen(at) || T.isHome(p, at) || DIRS.indexOf(path[i]) < 0) return null;
+      list.push(T.step(p, at, path[i]));
+    }
+    return list;
+  }
+
+  /** Takes up a saved game, if it is sound: it may be damaged or from another version. */
+  function take(g) {
+    game = null;
+    if (!g || typeof g !== 'object' || g.v !== 1 || !Object.prototype.hasOwnProperty.call(LEVELS, g.level) ||
+      !T.valid(g.puzzle, g.level) || !Array.isArray(g.path) || !isCount(g.hints) ||
+      typeof g.counted !== 'boolean' || typeof g.perfect !== 'boolean') return;
+    var list = follow(g.puzzle, g.path);
+    if (!list) return;
+    game = g;
+    trail = list;
+    fewest = T.solve(g.puzzle, starts(g.puzzle)).length;
+  }
+
+  function records() {
+    var best = load(BEST), out = {};
+    Object.keys(LEVELS).forEach(function (k) {
+      var b = best && best[k];
+      if (b && isCount(b.won) && isCount(b.perfect)) out[k] = { won: b.won, perfect: b.perfect };
+    });
+    return out;
+  }
+
+  function show(name) {
+    $('home').hidden = name !== 'home';
+    $('app').hidden = name !== 'game';
+    window.scrollTo(0, 0);
+  }
+
+  function intro() {
+    return how() + ' to move both. ' + (game.puzzle.mirror
+      ? 'Moon is mirrored: when Sun goes left, Moon goes right.'
+      : 'Get both onto their houses at the same time.');
+  }
+
+  function render(say) {
+    var s = state(), swipes = game.path.length;
+    $('swipes').textContent = swipes;
+    $('fewest').textContent = fewest;
+    $('status').textContent = say;
+    $('playing').hidden = s === 'won';
+    $('won').hidden = s !== 'won';
+    $('retry').hidden = swipes === fewest;
+    $('undo').disabled = $('restart').disabled = !swipes;
+    $('undo').classList.toggle('primary', s === 'fell');
+    $('hint').disabled = s === 'fell';
+    store(SAVE, game);
+  }
+
+  function resume(say) {
+    show('game');
+    pair = createPair($('boards'), game.puzzle);
+    pair.put(now());
+    hinted = false;
+    render(say);
+  }
+
+  function newGame(level) {
+    take({ v: 1, level: level, puzzle: T.generate(level, Math.random), path: [], hints: 0, counted: false, perfect: false });
+    resume(intro());
+  }
+
+  function move(dir) {
+    if (state() !== 'playing') return;
+    var from = now(), to = T.step(game.puzzle, from, dir);
+    pair.move(from, to, dir);
+    if (to[0] === from[0] && to[1] === from[1]) { render('Walls stop them both. That swipe is not counted.'); return; }
+    game.path.push(dir);
+    trail.push(to);
+    hinted = false;
+    if (state() === 'won') { win(); return; }
+    render(sayAt(to, from));
+  }
+
+  function sayAt(at, from) {
+    if (fallen(at)) {
+      return (at[0] < 0 && at[1] < 0 ? 'Both fell!' : NAMES[at[0] < 0 ? 0 : 1] + ' fell!') + ' Undo takes the last step back.';
+    }
+    var home = at.map(function (c, who) { return c === game.puzzle.sides[who].home; });
+    var still = at.map(function (c, who) { return c === from[who]; });
+    if (home[0] || home[1]) return NAMES[home[0] ? 0 : 1] + ' is home, but both must be home at once.';
+    if (still[0] || still[1]) return 'A wall stopped ' + NAMES[still[0] ? 0 : 1] + '.';
+    return game.path.length < 3 || game.puzzle.mirror ? intro() : '';
+  }
+
+  function win() {
+    var swipes = game.path.length, perfect = swipes === fewest && !game.hints;
+    var best = records(), b = best[game.level] || { won: 0, perfect: 0 };
+    if (!game.counted) { b.won++; game.counted = true; }
+    if (perfect && !game.perfect) { b.perfect++; game.perfect = true; }
+    best[game.level] = b;
+    store(BEST, best);
+    pair.cheer();
+    render(wonText());
+  }
+
+  function wonText() {
+    var swipes = game.path.length;
+    return 'Both home in ' + swipes + ' swipes! ' + (swipes > fewest ? 'It can be done in ' + fewest + '.'
+      : game.hints ? 'That is the fewest possible, with a hint.' : 'Perfect: nobody can do it in fewer.');
+  }
+
+  function undo() {
+    if (!game.path.length || state() === 'won') return;
+    var fell = state() === 'fell';
+    game.path.pop();
+    trail.pop();
+    hinted = false;
+    pair.put(now());
+    render(fell ? 'Back on solid ground. Try another way.' : 'Step taken back.');
+  }
+
+  function restart() {
+    game.path = [];
+    trail = [starts(game.puzzle)];
+    hinted = false;
+    pair.put(now());
+    render('Same puzzle, from the start.');
+  }
+
+  function hint() {
+    if (state() !== 'playing') return;
+    var way = T.solve(game.puzzle, now());
+    if (!hinted) { hinted = true; game.hints++; }
+    render(how(way[0]) + '. From here, home is ' + way.length + (way.length === 1 ? ' swipe' : ' swipes') + ' away.');
+  }
+
+  function inProgress() { return !!game && game.path.length > 0 && state() !== 'won'; }
+
+  // ---------------------------------------------------------- Start page
+
+  function goHome() {
+    var going = inProgress(), best = records();
+    $('continue').hidden = !going;
+    if (going) $('continue').textContent = 'Continue your ' + LEVELS[game.level].name.toLowerCase() + ' game';
+    $('home-help').classList.toggle('primary', !going && !Object.keys(best).length);
+    $('new-note').textContent = going ? 'This replaces the game you are playing.' : '';
+    $('levels').replaceChildren.apply($('levels'), Object.keys(LEVELS).map(function (k) {
+      var lv = LEVELS[k], b = document.createElement('button');
+      var name = document.createElement('b'), info = document.createElement('small');
+      b.type = 'button';
+      b.dataset.level = k;
+      name.textContent = lv.name;
+      info.textContent = lv.n + ' × ' + lv.n + (lv.mirror ? ', Moon is mirrored' : '') +
+        (best[k] ? '. Won ' + best[k].won + (best[k].perfect ? ', ' + best[k].perfect + ' perfect' : '') : '');
+      b.append(name, info);
+      b.addEventListener('click', function () { newGame(k); });
+      return b;
+    }));
+    show('home');
+  }
+
+  // ---------------------------------------------------------- How to play
+
+  function maze(start, home, more) {
+    return { start: start, home: home, holes: more.holes || [], right: more.right || [], down: more.down || [] };
+  }
+  // Each step is a pair of 3 by 3 mazes. `ends` says what has to happen.
+  var HELP = [
+    { title: 'One swipe, two moves', ends: 'move', sides: [maze(4, 2, {}), maze(4, 6, {})],
+      text: how() + ' in any direction. Sun and Moon both take one step that way, each in their own maze.',
+      done: 'Both moved. Each one has a house to get to.' },
+    { title: 'Walls split them up', ends: 'bump', sides: [maze(3, 5, { right: [3] }), maze(3, 5, {})],
+      text: 'Now there is a wall on the right of Sun. ' + how('right') + '.',
+      done: 'The wall stopped Sun, but Moon still moved. Use walls and edges to line the two up.',
+      retry: 'Go right when Sun has the wall on its right.' },
+    { title: 'Mind the holes', ends: 'fall', sides: [maze(3, 5, {}), maze(3, 5, { holes: [4] })],
+      text: 'The black circles are holes. Your swipe may be fine for Sun and still drop Moon. See for yourself: ' + how('right').toLowerCase() + '.',
+      done: 'Moon fell. In the game, "Undo" takes the step back, as often as you like.',
+      retry: 'Moon is still up. Walk Moon into the black circle to see what happens.' },
+    { title: 'Both home at once', ends: 'home', sides: [maze(6, 2, { holes: [4] }), maze(3, 2, { holes: [1] })],
+      text: 'You win when both stand on their houses after the same swipe. This one takes four swipes.',
+      done: 'Both home! Every puzzle can be solved, and you can never get stuck for good.',
+      retry: 'Keep going. Both have to be home at the same time.' },
+    { title: 'Hard has a mirror', ends: 'sideways', mirror: true, sides: [maze(4, 3, {}), maze(4, 5, {})],
+      text: 'On Hard, Moon swaps left and right. Up and down stay the same. ' + how('left') + '.',
+      done: 'Sun went left and Moon went right. If you are ever stuck, "Hint" shows the next swipe.',
+      retry: 'Up and down are the same for both. Now go left or right.' }
+  ];
+  var helpAt = 0, helpPuzzle = null, helpSpot = null, helpDone = false, helpPair = null;
+
+  function helpReset() {
+    helpSpot = starts(helpPuzzle);
+    helpPair.put(helpSpot);
+  }
+  function showHelp(i) {
+    var h = HELP[i];
+    helpAt = i;
+    helpDone = false;
+    helpPuzzle = { n: 3, mirror: !!h.mirror, sides: h.sides };
+    helpPair = createPair($('help-boards'), helpPuzzle);
+    helpReset();
+    $('help-back').disabled = i === 0;
+    $('help-step').textContent = (i + 1) + ' of ' + HELP.length;
+    $('help-topic').textContent = h.title;
+    $('help-text').textContent = h.text;
+    $('help-next').textContent = i < HELP.length - 1 ? 'Next' : $('home').hidden ? 'Back to the game' : inProgress() ? 'Done' : 'Play an easy game';
+  }
+  function helpMove(dir) {
+    var h = HELP[helpAt];
+    if (fallen(helpSpot)) helpReset();
+    if (helpDone && (h.ends === 'home' || h.ends === 'fall')) return;
+    var from = helpSpot, to = T.step(helpPuzzle, from, dir);
+    var still = to.map(function (c, who) { return c === from[who]; });
+    helpPair.move(from, to, dir);
+    helpSpot = to;
+    var met = {
+      move: !still[0] || !still[1],
+      bump: still[0] && !still[1],
+      fall: fallen(to),
+      home: T.isHome(helpPuzzle, to),
+      sideways: dir === 'left' || dir === 'right'
+    }[h.ends];
+    if (met && h.ends === 'home') helpPair.cheer();
+    helpDone = helpDone || met;
+    $('help-text').textContent = helpDone ? h.done
+      : fallen(to) ? 'Oops, a fall! The next swipe starts this one again. Try another way.' : h.retry || h.text;
+  }
+  function openHelp() {
+    var d = $('dlg-help');
+    showHelp(0);
+    d.showModal();
+    // Otherwise the browser outlines the first button, which looks like a hint.
+    d.tabIndex = -1;
+    d.focus();
+  }
+
+  // ---------------------------------------------------------------- Input
+
+  $('go-home').addEventListener('click', goHome);
+  $('continue').addEventListener('click', function () { resume('Your game is where you left it.'); });
+  $('home-help').addEventListener('click', openHelp);
+  $('help').addEventListener('click', openHelp);
+  $('help-close').addEventListener('click', function () { $('dlg-help').close(); });
+  $('help-back').addEventListener('click', function () { if (helpAt > 0) showHelp(helpAt - 1); });
+  $('help-next').addEventListener('click', function () {
+    if (helpAt < HELP.length - 1) { showHelp(helpAt + 1); return; }
+    $('dlg-help').close();
+    if (!$('home').hidden && !inProgress()) newGame('easy');
+  });
+  $('undo').addEventListener('click', undo);
+  $('restart').addEventListener('click', restart);
+  $('retry').addEventListener('click', restart);
+  $('hint').addEventListener('click', hint);
+  $('next').addEventListener('click', function () { newGame(game.level); });
+  document.querySelectorAll('[data-dir]').forEach(function (b) {
+    b.addEventListener('click', function () { (b.closest('dialog') ? helpMove : move)(b.dataset.dir); });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var act = $('dlg-help').open ? helpMove : $('home').hidden ? move : null;
+    if (!act) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      if (act === move && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+      return;
+    }
+    var dir = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (!dir) return;
+    e.preventDefault(); // arrows would scroll the page
+    if (!e.repeat) act(dir);
+  });
+
+  // One move per swipe, made as soon as its direction is clear.
+  var swipe = null;
+  function onSwipe(el, act) {
+    el.addEventListener('pointerdown', function (e) {
+      if (!e.isPrimary) { swipe = null; return; } // a second finger: not a swipe
+      if (e.button !== 0 || e.target.closest('button')) return;
+      swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, act: act };
+    });
+  }
+  onSwipe($('play'), move);
+  onSwipe($('help-boards'), helpMove);
+  window.addEventListener('pointermove', function (e) {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    var dx = e.clientX - swipe.x, dy = e.clientY - swipe.y, act = swipe.act;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    swipe = null;
+    act(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  });
+  ['pointerup', 'pointercancel'].forEach(function (type) {
+    window.addEventListener(type, function () { swipe = null; });
+  });
+
+  // The game open in another tab moved on: show the same one here.
+  window.addEventListener('storage', function (e) {
+    if (e.key !== SAVE) return;
+    take(load(SAVE));
+    if (game && $('home').hidden) resume(state() === 'won' ? wonText() : 'Your game is where you left it.'); else goHome();
+  });
+
+  // ---------------------------------------------------------------- Start
+
+  take(load(SAVE));
+  goHome();
+
+  // Offline use needs a web address; a copy opened as a file is offline already.
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* plays online only */ });
+    });
+  }
+})();
+</script>
+</body>
+</html>
