@@ -244,6 +244,21 @@ try {
   await click('#continue');
   await seen('#counts', /Hints: 1/);
   step("Liar's Grid opens, gives a hint and keeps its game with the server off");
+
+  await go(HOME + 'two-at-once.html');
+  await click('[data-level="hard"]');
+  await click('#hint');
+  await seen('#status', /home is (1[6-9]|20) swipes away/);
+  assert.ok(await js('return document.documentElement.scrollWidth - innerWidth') <= 0, 'Two at Once fits the width');
+  await js(`localStorage.setItem('twoatonce.game', JSON.stringify({ v: 1, level: 'easy', path: ['right', 'right'], hints: 0, counted: false, perfect: false,
+    puzzle: { n: 4, mirror: false, sides: [0, 4].map((c) => ({ start: c, home: c + 3, holes: [], right: [], down: c ? [] : [0] })) } }))`);
+  await go(HOME + 'two-at-once.html');
+  await click('#continue');
+  const [sx, sy] = await js(`const r = document.querySelector('.board.sun').getBoundingClientRect();
+    return [Math.round(r.left + 20), Math.round(r.top + r.height / 2)]`);
+  await drag(sx, sy, 80, 5);
+  await seen('#status', /Both home in 3 swipes! Perfect/);
+  step('Two at Once opens, gives a hint and is won by a swipe with the server off');
   if (byScript) console.log('::warning::Every step passed, but this simulator lost the driver\'s taps, so a script pressed the buttons.');
 } catch (e) {
   console.error(e);
