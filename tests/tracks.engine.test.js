@@ -106,6 +106,23 @@ for (const [level, lv] of Object.entries(T.LEVELS)) {
   });
 }
 
+test('hints never run out where trouble lies far ahead', () => {
+  // On these puzzles a hint once found nothing, part of the way through.
+  for (const seed of [40, 55, 62, 67, 76]) {
+    const p = T.generate('hard', seeded(seed)), links = plain(T.fixedLinks(p)), marks = Array(81).fill(0);
+    for (let steps = 0; !T.inspect(p, links).solved; steps++) {
+      const h = T.hint(p, links, marks);
+      assert.ok(h && steps < 300, 'seed ' + seed + ' gets stuck');
+      h.cells.forEach((c) => { marks[c] = h.value; });
+      // The game takes the marks off the squares beside new track.
+      h.links.forEach((e) => {
+        links.push(e);
+        for (let c = 0; c < 81; c++) if ([0, 1, 2, 3].some((d) => T.edge(9, c, d) === e)) marks[c] = 0;
+      });
+    }
+  }
+});
+
 test('the puzzles in the browser tests have one answer', () => {
   assert.equal(countAnswers(small), 1);
   assert.equal(countAnswers({ n: 6, path: [6, 7, 1, 2, 3, 9, 15, 14, 20, 26, 27, 28, 34], fixed: [6, 34] }), 1);

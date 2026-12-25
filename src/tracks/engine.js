@@ -310,8 +310,8 @@
   }
 
   /** The opposite of whatever goes wrong soonest; quick takes the first found. */
-  function byTrial(t, s, quick) {
-    var best = null, limit = AHEAD;
+  function byTrial(t, s, quick, ahead) {
+    var best = null, limit = ahead;
     function attempt(change, step) {
       if (best && (quick || limit < 0)) return;
       var r = suppose(t, s, change, limit);
@@ -337,7 +337,7 @@
     var r = simple(t, s);
     if (r || skill < 2) return r;
     for (var i = 0; i < 2 * t.n; i++) if ((r = fit(t, s, i))) return r;
-    return skill < 3 ? null : byTrial(t, s, quick);
+    return skill < 3 ? null : byTrial(t, s, quick, AHEAD);
   }
 
   /**
@@ -346,7 +346,10 @@
    * squares that have (YES) or do not have (NO) track; at is where to look.
    */
   function hint(p, links, marks) {
-    var r = step(setup(p), begin(p, links, marks), 3, false);
+    var t = setup(p), s = begin(p, links, marks), r = step(t, s, 3, false);
+    // The same trouble can take more steps to reach from another position than
+    // it did when the puzzle was made, so look as far ahead as it takes.
+    if (!r) r = byTrial(t, s, false, Infinity);
     return r && !r.bad ? r : null;
   }
 
