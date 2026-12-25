@@ -272,6 +272,22 @@ try {
   await seen('#status', /Both home in 3 swipes! Perfect/);
   step('Two at Once opens, gives a hint and is won by a swipe with the server off');
 
+  await go(HOME + 'inertia.html');
+  await js(`localStorage.setItem('inertia.game', JSON.stringify({ v: 1, level: 'easy', start: 7, target: 6, before: [2], moves: [], booms: 0, hints: 0,
+    grid: '.*.....' + 'o.*.o.x' + '.......' + '....*..' + '#.....#' + '.*****.' + '.......' }))`);
+  await go(HOME + 'inertia.html');
+  await click('#continue');
+  const [ix, iy] = await js(`const r = document.getElementById('board').getBoundingClientRect();
+    return [Math.round(r.left + r.width / 4), Math.round(r.top + r.height / 2)]`);
+  await drag(ix, iy, 100, 8);
+  await seen('#status', /You got 1 gem/);
+  await click('#hint');
+  await seen('#status', /^Go /);
+  await go(HOME + 'inertia.html');
+  await click('#continue');
+  await seen('#counts', /Moves: 1.*Hints: 1/);
+  step('Inertia opens, swipes, gives a hint and keeps its game with the server off');
+
   // An easy puzzle with all but the last three squares of track laid.
   await go(HOME + 'tracks.html');
   await js(`const T = window.Tracks, g = { v: 1, level: 'easy', n: 6, path: [6, 7, 1, 2, 3, 9, 15, 14, 20, 26, 27, 28, 34],

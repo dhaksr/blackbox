@@ -7,6 +7,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // On GitHub's Windows machines the first pages in a new Firefox can take over
+  // ten seconds to respond. A check that passes still moves on at once.
+  timeout: 60000,
+  expect: { timeout: 20000 },
   use: { baseURL: `http://localhost:${PORT}/blackbox/`, trace: 'retain-on-failure' },
   webServer: { command: 'node tests/server.js', url: `http://localhost:${PORT}/blackbox/`, reuseExistingServer: !process.env.CI },
   projects: [
