@@ -70,11 +70,11 @@ test('new tiles land on empty squares, about nine 2s to each 4', () => {
   assert.equal(G.addTile(Array(16).fill(2), random), -1);
 });
 
-test('300 random games keep to the rules', () => {
+test('300 random games on each size keep to the rules', () => {
   const dirs = ['left', 'right', 'up', 'down'];
-  for (let seed = 1; seed <= 300; seed++) {
+  for (const { n } of Object.values(G.LEVELS)) for (let seed = 1; seed <= 300; seed++) {
     const random = seeded(seed);
-    let board = G.start(random);
+    let board = G.start(n, random);
     assert.equal(board.filter(Boolean).length, 2);
     for (;;) {
       const r = G.move(board, dirs[Math.floor(random() * 4)]);
@@ -84,18 +84,30 @@ test('300 random games keep to the rules', () => {
       if (r.moved) {
         board = r.board;
         assert.ok(G.addTile(board, random) >= 0, 'there is always room after a move');
-        assert.ok(G.validBoard(plain(board)));
+        assert.ok(G.validBoard(plain(board), n));
       } else if (!G.canMove(board)) break;
     }
     assert.ok(board.every(Boolean));
   }
 });
 
+test('every goal fits its board, and other sizes slide by their own walls', () => {
+  // The largest tile a board of n by n can hold is 2 to the power n * n + 1.
+  for (const { n, goal } of Object.values(G.LEVELS)) assert.ok(goal <= 2 ** (n * n + 1) / 2, `${goal} on ${n}`);
+  assert.deepEqual(plain(G.move([0, 2, 2, 0, 0, 0, 4, 0, 4], 'right').board), [0, 0, 4, 0, 0, 0, 0, 0, 8]);
+  const five = Array(25).fill(0);
+  five[3] = five[23] = 2;
+  assert.equal(G.move(five, 'down').board[23], 4);
+  assert.equal(G.validBoard([2, ...Array(8).fill(0)], 3), true);
+  assert.equal(G.validBoard([2048, ...Array(8).fill(0)], 3), false);
+  assert.equal(G.validBoard([2, ...Array(15).fill(0)], 5), false);
+});
+
 test('damaged saves are refused', () => {
   const ok = [2, ...Array(15).fill(0)];
-  assert.equal(G.validBoard(ok), true);
+  assert.equal(G.validBoard(ok, 4), true);
   for (const bad of [null, {}, [], Array(16).fill(0), ok.slice(1), [3, ...ok.slice(1)], [1, ...ok.slice(1)],
     ['2', ...ok.slice(1)], [-2, ...ok.slice(1)], [2.5, ...ok.slice(1)], [262144, ...ok.slice(1)], [null, ...ok.slice(1)]]) {
-    assert.equal(G.validBoard(bad), false, JSON.stringify(bad));
+    assert.equal(G.validBoard(bad, 4), false, JSON.stringify(bad));
   }
 });

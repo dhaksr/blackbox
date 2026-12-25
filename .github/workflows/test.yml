@@ -1,8 +1,13 @@
 name: Test
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+# Free Macs are scarce: a newer push to a pull request replaces its older run.
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
