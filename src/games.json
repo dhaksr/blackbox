@@ -3,6 +3,7 @@
     "genre": "Puzzles",
     "games": [
       { "id": "black-box", "name": "Black Box", "text": "Fire lasers to find the hidden balls", "ready": true },
+      { "id": "rule-breaker", "name": "Rule Breaker", "text": "Work out the secret rule", "ready": true },
       { "id": "liars-grid", "name": "Liar's Grid", "text": "Find the mines, but one number in every row is lying", "ready": true }
     ]
   },

@@ -140,6 +140,25 @@ try {
   assert.equal(await text('#score'), '4');
   step('2048 opens, swipes and keeps its game with the server off');
 
+  await go(HOME + 'rule-breaker.html');
+  await js(`localStorage.setItem('rulebreaker.game', JSON.stringify({ v: 1, level: 'easy', law: 'has0', row: [3, 4, -1], at: 2,
+    seen: [{ r: [0, 4, 5], k: 'start' }, { r: [3, 4, 5], k: 'start' }], hint: false, mistakes: 0, state: 'playing', quiz: null }))`);
+  await go(HOME + 'rule-breaker.html');
+  await click('#continue');
+  await click('#palette [data-tile="0"]');
+  await click('#try');
+  await until('the row is accepted', async () => /Accepted/.test(await text('#status')));
+  await click('#know');
+  for (let i = 1; i <= 6; i++) {
+    const orange = await js('return /orange/.test(document.querySelectorAll("#questions .set")[arguments[0]].getAttribute("aria-label"))', i - 1);
+    await click(`#questions .question:nth-child(${i}) .say-${orange ? 'yes' : 'no'}`);
+  }
+  await click('#quiz-check');
+  await until('Rule Breaker is won', async () => /cracked it in 1 try!/.test(await text('#status')));
+  const fit = await js('return [document.documentElement.scrollWidth - innerWidth, document.querySelectorAll("#evidence .set").length]');
+  assert.ok(fit[0] <= 0 && fit[1] === 3, 'Rule Breaker fits the width');
+  step('Rule Breaker is solved with the server off');
+
   await go(HOME + 'jelly-fleet.html');
   await click('[data-level="easy"]');
   const [fx, fy] = await js(`const r = document.getElementById('field').getBoundingClientRect();
