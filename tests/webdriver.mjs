@@ -244,6 +244,22 @@ try {
   await click('#continue');
   await seen('#counts', /Hints: 1/);
   step("Liar's Grid opens, gives a hint and keeps its game with the server off");
+
+  await go(HOME + 'inertia.html');
+  await js(`localStorage.setItem('inertia.game', JSON.stringify({ v: 1, level: 'easy', start: 7, target: 6, before: [2], moves: [], booms: 0, hints: 0,
+    grid: '.*.....' + 'o.*.o.x' + '.......' + '....*..' + '#.....#' + '.*****.' + '.......' }))`);
+  await go(HOME + 'inertia.html');
+  await click('#continue');
+  const [ix, iy] = await js(`const r = document.getElementById('board').getBoundingClientRect();
+    return [Math.round(r.left + r.width / 4), Math.round(r.top + r.height / 2)]`);
+  await drag(ix, iy, 100, 8);
+  await seen('#status', /You got 1 gem/);
+  await click('#hint');
+  await seen('#status', /^Go /);
+  await go(HOME + 'inertia.html');
+  await click('#continue');
+  await seen('#counts', /Moves: 1.*Hints: 1/);
+  step('Inertia opens, swipes, gives a hint and keeps its game with the server off');
   if (byScript) console.log('::warning::Every step passed, but this simulator lost the driver\'s taps, so a script pressed the buttons.');
 } catch (e) {
   console.error(e);
