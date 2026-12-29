@@ -53,19 +53,22 @@ function infoPage(id, ready) {
     .replace('/*EMAIL*/', () => `${emailName} AT ${emailHost.join(' DOT ')}`);
 }
 
-function gameCard(g) {
-  const icon = src('icons/' + g.id + '.svg').trim();
-  const text = `<span><b>${g.name}</b><small>${g.text}${g.ready ? '' : '. Coming soon'}</small></span>`;
+function gameTile(g) {
+  const inside = src('icons/' + g.id + '.svg').trim() + `<b>${g.name}</b>`;
   return g.ready
-    ? `      <li><a class="game" href="${g.id}.html">${icon}${text}<span class="go" aria-hidden="true">›</span></a></li>`
-    : `      <li><div class="game soon">${icon}${text}</div></li>`;
+    ? `      <li><a class="game" href="${g.id}.html" title="${g.text}">${inside}</a></li>`
+    : `      <li><div class="game soon" title="${g.text}. Coming soon">${inside}</div></li>`;
 }
 
-function genreSection(g) {
-  const body = g.games.length
-    ? `    <ul>\n${g.games.map(gameCard).join('\n')}\n    </ul>`
-    : '    <p class="empty">Coming soon</p>';
-  return `  <section>\n    <h2>${g.genre.replace('&', '&amp;')}</h2>\n${body}\n  </section>`;
+/**
+ * A genre is a room as wide as its games, so that small ones share a row:
+ * --s columns of 4 on a phone, --w columns of 8 on a wider screen.
+ */
+function genreRoom(g) {
+  const n = g.games.length;
+  const body = n ? `    <ul>\n${g.games.map(gameTile).join('\n')}\n    </ul>` : '    <p>Coming soon</p>';
+  const size = n ? `--s: ${Math.min(n, 4)}; --w: ${Math.min(n, 8)}` : '--s: 2; --w: 3';
+  return `  <section${n ? '' : ' class="empty"'} style="--hue: ${g.hue}; ${size}">\n    <h2>${g.genre.replace('&', '&amp;')}</h2>\n${body}\n  </section>`;
 }
 
 /** Returns every built file: name in docs/ -> content. */
@@ -75,7 +78,7 @@ export function build() {
   const out = {};
   for (const g of ready) out[g.id + '.html'] = gamePage(g.id);
   out['index.html'] = page('home', false)
-    .replace('<!--GAMES-->', () => `  <div id="genres">\n${genres.map(genreSection).join('\n')}\n  </div>`)
+    .replace('<!--GAMES-->', () => `  <div id="genres">\n${[...genres].sort((a, b) => !a.games.length - !b.games.length).map(genreRoom).join('\n')}\n  </div>`)
     .replace('</main>', () => links() + '</main>');
   for (const id of Object.keys(INFO)) out[id + '.html'] = infoPage(id, ready);
 

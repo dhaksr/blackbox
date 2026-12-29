@@ -1,6 +1,6 @@
 [
   {
-    "genre": "Puzzles",
+    "genre": "Puzzles", "hue": 212,
     "games": [
       { "id": "black-box", "name": "Black Box", "text": "Fire lasers to find the hidden balls", "ready": true, "rules": "tatham" },
       { "id": "rule-breaker", "name": "Rule Breaker", "text": "Work out the secret rule", "ready": true },
@@ -11,21 +11,21 @@
     ]
   },
   {
-    "genre": "Numbers",
+    "genre": "Numbers", "hue": 38,
     "games": [
       { "id": "2048", "name": "2048", "text": "Slide and join the number tiles to reach 2048", "ready": true }
     ]
   },
-  { "genre": "Words", "games": [] },
+  { "genre": "Words", "hue": 140, "games": [] },
   {
-    "genre": "Cards & dice",
+    "genre": "Cards & dice", "hue": 350,
     "games": [
       { "id": "bluff-the-box", "name": "Bluff the Box", "text": "Bluff three boxes about their hidden dice, and learn their habits", "ready": true }
     ]
   },
-  { "genre": "Board games", "games": [] },
+  { "genre": "Board games", "hue": 175, "games": [] },
   {
-    "genre": "Arcade",
+    "genre": "Arcade", "hue": 265,
     "games": [
       { "id": "jelly-fleet", "name": "Jelly Fleet", "text": "Pop the space jellies before they land", "ready": true },
       { "id": "last-lighthouse", "name": "Last Lighthouse", "text": "Guide the ships in with a single beam", "ready": true }

@@ -26,7 +26,7 @@ Edit `src/`, then run `npm run build`, which writes the finished pages to `docs/
 
 | Path | What it is |
 | --- | --- |
-| `src/games.json` | The genres and games on the home page. A game with `"ready": false` shows as coming soon. One with `"rules": "tatham"` is credited to Simon Tatham's collection on the License page |
+| `src/games.json` | The genres and games on the home page. Each genre is a room in its own colour (`hue`), as wide as its games, so small genres share a row. A game with `"ready": false` shows as coming soon. One with `"rules": "tatham"` is credited to Simon Tatham's collection on the License page |
 | `src/home/` | The home page, and `sw.js`, which keeps all the games available offline |
 | `src/<game>/` | One game: `engine.js` (rules only), `app.js`, `style.css`, `index.html` |
 | `src/report/`, `src/contact/`, `src/license/` | The pages behind the links at the bottom of the home page and every game's start page. The build adds the links, to new games too, below `<div id="levels"></div>` |
