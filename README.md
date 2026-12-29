@@ -30,11 +30,17 @@ Edit `src/`, then run `npm run build`, which writes the finished pages to `docs/
 | `src/home/` | The home page, and `sw.js`, which keeps all the games available offline |
 | `src/<game>/` | One game: `engine.js` (rules only), `app.js`, `style.css`, `index.html` |
 | `src/report/`, `src/contact/`, `src/license/` | The pages behind the links at the bottom of the home page and every game's start page. The build adds the links, to new games too, below `<div id="levels"></div>` |
+| `src/replay/` | `docs/replay.html`: paste a bug report to see the same game again. Only Report a bug links to it |
+| `src/shared/recorder.js` | The first script in every game. It keeps the saved game, the last presses and where the random numbers stood, for the bug report. A game page must get all its randomness from `Math.random`, and everything else must stay away from it, or a replay goes another way |
 | `src/site.json` | The email address for bug reports and contact, in parts. Never write it out in full, here or in a page: spammers collect addresses |
 | `src/shared/` | The style and script of those pages and links |
 | `src/shared/break.*` | The nudge to take a break and its settings (Wellness). The build adds it to every page with a game and to the home page. Playing time counts across all games. A game that runs in real time pauses on the window event `breaktime`, and sends `lull` when an interruption does least harm |
 | `src/icons/<game>.svg` | Its picture on the home page |
 | `docs/` | The finished pages, as served by GitHub Pages |
+
+## Look into a bug report
+
+Open `docs/replay.html`, or [the same page online](https://dhaksr.github.io/blackbox/replay.html), and paste the whole email. **Play** repeats every press since the player opened the game, and says at the end whether it finished exactly as theirs did. **Show how it ended** opens the game as it was when they wrote. Arcade games never stand still, so they only open where they were last saved.
 
 ## Test
 
@@ -49,4 +55,6 @@ GitHub runs all of these on every push, on Linux, Windows and macOS, including S
 
 ## Credits
 
-Made by Dhakshina with Claude. Black Box follows the rules in [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/), whose licence is in [`src/license/simon-tatham-puzzles.txt`](src/license/simon-tatham-puzzles.txt).
+© 2026 Dhakshina.
+
+Black Box, Inertia and Tracks follow the rules in [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/), whose licence is in [`src/license/simon-tatham-puzzles.txt`](src/license/simon-tatham-puzzles.txt).

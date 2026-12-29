@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Replay a report - Offline Games</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Games">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main class="wide">
+  <a id="back" href="index.html"><span aria-hidden="true">‹</span><span id="back-name">All games</span></a>
+  <h1>Replay a report</h1>
+  <p>Paste a whole bug report to see the same game again. Your own saved games are not touched.</p>
+  <label for="text">Bug report</label>
+  <textarea id="text" spellcheck="false"></textarea>
+  <div class="row"><button type="button" id="load">Load report</button></div>
+  <p id="problem" role="alert"></p>
+  <div id="result" hidden>
+    <h2 id="title"></h2>
+    <p id="about"></p>
+    <div class="row">
+      <button type="button" id="play">Play</button>
+      <button type="button" id="next">Next press</button>
+      <button type="button" id="again">Start over</button>
+      <button type="button" id="end">Show how it ended</button>
+    </div>
+    <p id="status" role="status"></p>
+    <div id="stage"></div>
+  </div>
+</main>
+<script>/*APP*/</script>
+</body>
+</html>

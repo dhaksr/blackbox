@@ -16,20 +16,23 @@
 <main>
   <a id="back" href="index.html"><span aria-hidden="true">‹</span><span id="back-name">All games</span></a>
   <h1>Report a bug</h1>
-  <p>Tell us what went wrong. This opens your email app with the report filled in, and nothing is sent until you press Send there.</p>
+  <p>Tell us what went wrong. You can read the whole report below before you send it.</p>
   <label for="game">Where did it happen?</label>
   <select id="game">
 <!--OPTIONS-->
   </select>
   <label for="what">What happened?</label>
   <textarea id="what" maxlength="1000" placeholder="What did you do, and what did you see?"></textarea>
+  <h2 id="preview-title">Your report</h2>
+  <pre id="preview" tabindex="0" role="region" aria-labelledby="preview-title" data-to="/*EMAIL*/"></pre>
+  <p class="note">The game code holds your saved game and your last presses in it, so that we can replay what happened. It holds nothing else about you. <a id="replay" href="replay.html" hidden>Replay it yourself</a></p>
   <div class="row">
-    <a id="send" href="#send">Open email</a>
+    <a id="send" href="#send">Open email app</a>
+    <a id="gmail" href="#gmail" target="_blank" rel="noopener">Open in Gmail</a>
     <button type="button" id="copy">Copy report</button>
   </div>
   <p id="status" role="status"></p>
-  <p class="note">If no email app opens, copy the report and send it to <b>/*EMAIL*/</b>.</p>
-  <p class="note">The report includes the game version, your browser and your window size, to help find the cause. You can remove them before sending.</p>
+  <p class="note">Nothing is sent until you press Send in your email. You can also copy the report and send it to <b>/*EMAIL*/</b>.</p>
 </main>
 <script>/*APP*/</script>
 </body>

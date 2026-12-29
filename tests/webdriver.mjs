@@ -81,6 +81,22 @@ async function click(css) {
     } catch (e) { why = e.message; return false; }
   }).catch((e) => { throw new Error(`${e.message} (${why})`); });
 }
+/**
+ * Whether taps from the driver arrive whole on a page without any of our code.
+ * On GitHub's Macs the simulated iPhone can get the start of a tap and no click.
+ */
+async function tapsArrive() {
+  await go(HOME + 'tap-page');
+  const el = Object.values(await wd('POST', `/session/${session}/element`, { using: 'css selector', value: '#tap' }))[0];
+  for (let i = 1; i <= 3; i++) {
+    await wd('POST', `/session/${session}/element/${el}/click`, {});
+    await sleep(2000);
+    const heard = await js('return heard.splice(0)');
+    console.log(`bare page, tap ${i}: ${heard.join(', ') || 'nothing'}`);
+    if (heard.includes('click')) return true;
+  }
+  return false;
+}
 /** Prints the whole simulated phone, so that a system message covering the page shows. */
 function screenshot() {
   spawnSync('xcrun', ['simctl', 'io', process.env.SIMULATOR || 'booted', 'screenshot', '/tmp/phone.png']);
@@ -137,6 +153,8 @@ try {
   }
   session = created.sessionId;
   console.log(`${created.capabilities.browserName} ${created.capabilities.browserVersion}`);
+
+  if (which === 'iphone' && !byScript && !(await tapsArrive())) byScript = true;
 
   await go(URL_);
   assert.equal(await js('return document.getElementById("home").hidden'), false);
