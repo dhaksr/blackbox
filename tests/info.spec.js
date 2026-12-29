@@ -109,7 +109,12 @@ test('an unknown page to go back to is ignored', async ({ page }) => {
 test('the license page has the credits and the whole licence', async ({ page }) => {
   await page.goto('./license.html');
   const main = page.locator('main');
-  for (const name of ['Dhakshina', 'Claude', 'Simon Tatham', ...games.filter((g) => g.rules === 'tatham').map((g) => g.name)]) await expect(main).toContainText(name);
+  await expect(page.locator('#copyright')).toHaveText('© 2026 Dhakshina');
+  await expect(main).not.toContainText(/Claude|Anthropic/);
+  await expect(page.locator('.legal')).toBeHidden();
+  await tap(page, page.locator('summary'));
+  await expect(page.locator('.legal')).toBeVisible();
+  for (const name of ['Simon Tatham', ...games.filter((g) => g.rules === 'tatham').map((g) => g.name)]) await expect(main).toContainText(name);
   await expect(page.locator('.legal')).toHaveText(read('license/simon-tatham-puzzles.txt'));
 });
 

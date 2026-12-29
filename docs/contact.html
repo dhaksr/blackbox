@@ -72,6 +72,9 @@ textarea { min-height: 130px; resize: vertical; }
 #problem:empty { margin: 0; }
 #stage { overflow: hidden; }
 #stage iframe { display: block; border: 0; outline: 1px solid var(--line); transform-origin: 0 0; background: var(--bg); }
+#copyright { margin: 16px 0 8px; font-size: 1.5rem; font-weight: 700; }
+summary { min-height: 44px; padding: 10px 0; color: var(--accent); font-weight: 600; cursor: pointer; }
+summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .legal { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: .9rem; }
 .legal p:last-child { margin: 0; }
 </style>
@@ -96,7 +99,7 @@ textarea { min-height: 130px; resize: vertical; }
   var HOST = ['gmail', 'com'].join('.');
   var EMAIL = 'support.blackbox12' + String.fromCharCode(64) + HOST;
 
-  var VERSION = '12ff8bb705';
+  var VERSION = '5b0bea4712';
 
   function $(id) { return document.getElementById(id); }
 

@@ -54,4 +54,6 @@ GitHub runs all of these on every push, on Linux, Windows and macOS, including S
 
 ## Credits
 
-Made by Dhakshina with Claude. Black Box follows the rules in [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/), whose licence is in [`src/license/simon-tatham-puzzles.txt`](src/license/simon-tatham-puzzles.txt).
+© 2026 Dhakshina.
+
+Black Box, Inertia and Tracks follow the rules in [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/), whose licence is in [`src/license/simon-tatham-puzzles.txt`](src/license/simon-tatham-puzzles.txt).
