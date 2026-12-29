@@ -407,6 +407,7 @@
     if (e.type === 'night') {
       checkpoint();
       say((e.clean ? 'No ship lost, 50 points more. ' : '') + (e.life ? 'One more life. ' : '') + 'Night ' + s.night + '. ' + E.news(s.night));
+      window.dispatchEvent(new Event('lull')); // a good moment for a break
     }
     if ((e.type === 'wreck' || e.type === 'raid') && !s.over) {
       say((e.type === 'raid' ? 'Pirates got in. ' : 'A ship was wrecked. ') + s.lives + (s.lives === 1 ? ' life left' : ' lives left'));
@@ -627,6 +628,7 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) leave(); });
   window.addEventListener('blur', leave);
   window.addEventListener('pagehide', leave);
+  window.addEventListener('breaktime', leave); // see src/shared/break.js
 
   // ---------------------------------------------------------------- Start
 

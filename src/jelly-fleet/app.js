@@ -351,7 +351,7 @@
   var best = {};
   var main = createStage($('field'), $('play'), function (e) {
     var s = main.state;
-    if (e.type === 'wave') { checkpoint(); say('Wave ' + s.wave); }
+    if (e.type === 'wave') { checkpoint(); say('Wave ' + s.wave); window.dispatchEvent(new Event('lull')); }
     if (e.type === 'hurt' && !s.over) say(s.lives + (s.lives === 1 ? ' life left' : ' lives left'));
     if (e.type === 'over') gameOver();
     if (e.type !== 'shoot') showCounts();
@@ -569,6 +569,7 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) leave(); });
   window.addEventListener('blur', leave);
   window.addEventListener('pagehide', leave);
+  window.addEventListener('breaktime', leave); // see src/shared/break.js
 
   // ---------------------------------------------------------------- Start
 

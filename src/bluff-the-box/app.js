@@ -504,6 +504,9 @@
     d.addEventListener('close', function () { if (!$('app').hidden) render(); });
   });
   // On a keyboard: 1 to 6 choose the number, up and down how many, B calls bluff.
+  // Nor behind a nudge to take a break; closing it goes on (see src/shared/break.js).
+  window.addEventListener('breaktime', function () { clearTimeout(timer); });
+
   document.addEventListener('keydown', function (e) {
     if ($('app').hidden || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[1-6]$/.test(e.key)) choose(Number(e.key));

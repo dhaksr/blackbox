@@ -13,8 +13,11 @@ const INFO = { report: 'Report a bug', contact: 'Contact us', license: 'License'
 
 function page(dir, engine) {
   let html = src(dir + '/index.html')
-    .replace('/*STYLE*/', () => '\n' + src(dir + '/style.css') + src('shared/links.css'))
+    .replace('/*STYLE*/', () => '\n' + src(dir + '/style.css') + src('shared/links.css') + src('shared/break.css'))
     .replace('/*APP*/', () => '\n' + src(dir + '/app.js'));
+  // Before the first script, for the games that look for their dialogs.
+  html = html.replace('<script>', () => src('shared/break.html') + '<script>')
+    .replace('</body>', () => '<script>\n' + src('shared/break.js') + '</script>\n</body>');
   if (engine) html = html.replace('/*ENGINE*/', () => '\n' + src(dir + '/engine.js'));
   return html;
 }
@@ -22,7 +25,7 @@ function page(dir, engine) {
 /** The links to the pages in INFO; they lead back to the game they came from. */
 function links(game) {
   const to = Object.entries(INFO).map(([id, name]) => `<a href="${id}.html${game ? '?from=' + game : ''}">${name}</a>`);
-  return `  <nav class="links" aria-label="About these games">${to.join('')}</nav>\n`;
+  return `  <nav class="links" aria-label="About these games">${to.join('')}<button type="button" data-break>Break reminders</button></nav>\n`;
 }
 
 /** A game gets the links at the end of its start page, below the levels. */
