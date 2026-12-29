@@ -62,7 +62,16 @@ textarea { min-height: 130px; resize: vertical; }
 .row > * { flex: 1 1 180px; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 6px 14px; font: inherit; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; cursor: pointer; touch-action: manipulation; }
 .row a { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .row button { background: var(--card); color: inherit; }
+.row button:disabled { opacity: .45; cursor: default; }
 .note { color: var(--soft); font-size: .95rem; }
+[hidden] { display: none !important; }
+#preview { max-height: 320px; margin: 0 0 16px; padding: 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font: .85rem/1.45 ui-monospace, Menlo, Consolas, monospace; }
+#preview:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wide { max-width: 900px; }
+.wide .row > * { flex-basis: 120px; }
+#problem:empty { margin: 0; }
+#stage { overflow: hidden; }
+#stage iframe { display: block; border: 0; outline: 1px solid var(--line); transform-origin: 0 0; background: var(--bg); }
 .legal { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: .9rem; }
 .legal p:last-child { margin: 0; }
 </style>
@@ -71,7 +80,7 @@ textarea { min-height: 130px; resize: vertical; }
 <main>
   <a id="back" href="index.html"><span aria-hidden="true">‹</span><span id="back-name">All games</span></a>
   <h1>Report a bug</h1>
-  <p>Tell us what went wrong. This opens your email app with the report filled in, and nothing is sent until you press Send there.</p>
+  <p>Tell us what went wrong. You can read the whole report below before you send it.</p>
   <label for="game">Where did it happen?</label>
   <select id="game">
     <option>Home page</option>
@@ -88,21 +97,74 @@ textarea { min-height: 130px; resize: vertical; }
   </select>
   <label for="what">What happened?</label>
   <textarea id="what" maxlength="1000" placeholder="What did you do, and what did you see?"></textarea>
+  <h2 id="preview-title">Your report</h2>
+  <pre id="preview" tabindex="0" role="region" aria-labelledby="preview-title" data-to="support.blackbox12 AT gmail DOT com"></pre>
+  <p class="note">The game code holds your saved game and your last presses in it, so that we can replay what happened. It holds nothing else about you. <a id="replay" href="replay.html" hidden>Replay it yourself</a></p>
   <div class="row">
-    <a id="send" href="#send">Open email</a>
+    <a id="send" href="#send">Open email app</a>
+    <a id="gmail" href="#gmail" target="_blank" rel="noopener">Open in Gmail</a>
     <button type="button" id="copy">Copy report</button>
   </div>
   <p id="status" role="status"></p>
-  <p class="note">If no email app opens, copy the report and send it to <b>support.blackbox12 AT gmail DOT com</b>.</p>
-  <p class="note">The report includes the game version, your browser and your window size, to help find the cause. You can remove them before sending.</p>
+  <p class="note">Nothing is sent until you press Send in your email. You can also copy the report and send it to <b>support.blackbox12 AT gmail DOT com</b>.</p>
 </main>
 <script>
+// Turns the recorded game into a block of letters for an email, and back.
+var ReportCode = (function () {
+  'use strict';
+  function sum(text) {
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    return (h >>> 0).toString(36);
+  }
+  function through(bytes, stream) {
+    return new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()
+      .then(function (b) { return new Uint8Array(b); });
+  }
+  function letters(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function bytesOf(text) {
+    var s = atob(text.replace(/-/g, '+').replace(/_/g, '/')), out = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+
+  /** Older browsers cannot compress; their code is longer (0 instead of 1). */
+  function encode(data) {
+    var plain = new TextEncoder().encode(JSON.stringify(data));
+    var pack = Promise.resolve().then(function () { return through(plain, new CompressionStream('deflate-raw')); })
+      .then(function (b) { return ['1', letters(b)]; }, function () { return ['0', letters(plain)]; });
+    return pack.then(function (p) { return '[[GAME.' + p[0] + '.' + sum(p[1]) + '.' + p[1] + '.END]]'; });
+  }
+
+  /** Finds the block in a whole email, also when it was quoted or its lines were broken. */
+  function decode(text) {
+    var tight = text.replace(/[\s>\u00a0\u200b]/g, '');
+    var m = /\[\[GAME\.([01])\.([0-9a-z]+)\.([\w-]+)\.END\]\]/.exec(tight);
+    if (!m) {
+      return Promise.reject(new Error(tight.indexOf('[[GAME.') >= 0
+        ? 'The game code is cut off at the end. Ask the sender to use Copy report and paste it into the email.'
+        : 'There is no game code in this text. It starts with [[GAME and ends with END]].'));
+    }
+    if (sum(m[3]) !== m[2]) return Promise.reject(new Error('The game code was changed on the way, so it cannot be replayed.'));
+    return Promise.resolve().then(function () {
+      var b = bytesOf(m[3]);
+      return m[1] === '1' ? through(b, new DecompressionStream('deflate-raw')) : b;
+    }).then(function (b) { return JSON.parse(new TextDecoder().decode(b)); });
+  }
+  return { encode: encode, decode: decode };
+})();
 (function () {
   'use strict';
   var GAMES = {"2048":"2048","black-box":"Black Box","rule-breaker":"Rule Breaker","liars-grid":"Liar's Grid","two-at-once":"Two at Once","inertia":"Inertia","tracks":"Tracks","bluff-the-box":"Bluff the Box","jelly-fleet":"Jelly Fleet","last-lighthouse":"Last Lighthouse"};
   // Never written out in full, in the page or in its links, to keep it from spammers.
   var HOST = ['gmail', 'com'].join('.');
   var EMAIL = 'support.blackbox12' + String.fromCharCode(64) + HOST;
+
+  var VERSION = '50b34c61d7';
 
   function $(id) { return document.getElementById(id); }
 
@@ -114,23 +176,74 @@ textarea { min-height: 130px; resize: vertical; }
     if ($('game')) $('game').value = GAMES[from];
   }
 
-  function report() {
-    return 'What happened:\n' + $('what').value.trim() + '\n\n' +
+  // ------------------------------------------------------------ The report
+
+  var kept = null, code = '';
+
+  /** What src/shared/recorder.js has kept for the chosen game. */
+  function look() {
+    var id = Object.keys(GAMES).filter(function (g) { return GAMES[g] === $('game').value; })[0];
+    kept = null;
+    code = '';
+    try { kept = JSON.parse(localStorage.getItem('report.' + id)); } catch (e) { /* the browser blocks storage */ }
+    show();
+    if (!kept) return;
+    var mine = kept;
+    ReportCode.encode({ v: 1, game: kept.game, version: VERSION, parts: kept.parts, end: kept.end, w: kept.w, h: kept.h })
+      .then(function (c) { if (kept === mine) { code = c; show(); } });
+  }
+  function subject() { return 'Bug report: ' + $('game').value; }
+  function report(withCode) {
+    return 'What happened:\n' + ($('what').value.trim() || '(not filled in)') + '\n\n' +
       'Where: ' + $('game').value + '\n' +
-      'Version: 78cf80e4be\n' +
+      'Version: ' + VERSION + '\n' +
       'Browser: ' + navigator.userAgent + '\n' +
-      'Window: ' + innerWidth + ' x ' + innerHeight + '\n';
+      'Window: ' + (kept ? kept.w + ' x ' + kept.h : innerWidth + ' x ' + innerHeight) + '\n' +
+      (kept && kept.errors.length ? 'Errors: ' + kept.errors.join('; ') + '\n' : '') +
+      (kept && kept.labels.length ? '\nLast moves, newest at the end:\n' + kept.labels.map(function (l) { return '- ' + l; }).join('\n') + '\n' : '') +
+      (!code ? '' : withCode === false ? '\nGame code: please paste it here. It has been copied for you.\n'
+        : '\nGame code, so that we can replay what happened:\n' + code + '\n');
+  }
+  function show() {
+    $('preview').textContent = 'To: ' + $('preview').dataset.to + '\nSubject: ' + subject() + '\n\n' + report();
+    $('replay').hidden = !code;
+    $('replay').href = 'replay.html#' + code;
+  }
+  if ($('what')) {
+    $('what').addEventListener('input', show);
+    $('game').addEventListener('change', look);
+    window.addEventListener('pageshow', look);
+    look();
   }
 
-  if ($('send')) {
-    $('send').addEventListener('click', function () {
-      var link = this;
-      link.href = 'mailto:' + EMAIL + '?subject=' + ($('what')
-        ? encodeURIComponent('Bug report: ' + $('game').value) + '&body=' + encodeURIComponent(report().replace(/\n/g, '\r\n'))
-        : encodeURIComponent('Offline Games'));
-      setTimeout(function () { link.href = '#send'; }, 0);
-    });
+  /**
+   * The address of a new email. Too long an address opens nothing at all (Chrome
+   * on Windows stops at 2,000 letters), so then the report is copied, to be pasted.
+   */
+  function compose(start, limit) {
+    function url(text) { return start + encodeURIComponent(text.replace(/\n/g, '\r\n')); }
+    if (url(report()).length <= limit) return url(report());
+    var short = url(report(false));
+    if (code && short.length <= limit) { copy(code); return short; }
+    copy(report());
+    return url('Please paste the report here. It has been copied for you.');
   }
+  function mailto() {
+    var start = 'mailto:' + EMAIL + '?subject=';
+    if (!$('what')) return start + encodeURIComponent('Offline Games');
+    return compose(start + encodeURIComponent(subject()) + '&body=', /Windows/.test(navigator.userAgent) ? 1900 : 30000);
+  }
+  function gmail() {
+    return compose('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(EMAIL) + '&su=' + encodeURIComponent(subject()) + '&body=', 7000);
+  }
+  [['send', mailto], ['gmail', gmail]].forEach(function (way) {
+    var link = $(way[0]);
+    if (!link) return;
+    link.addEventListener('click', function () {
+      link.href = way[1]();
+      setTimeout(function () { link.href = '#' + way[0]; }, 0);
+    });
+  });
 
   /** For browsers that keep the clipboard from pages opened as a file. */
   function copyOldWay(text) {
@@ -142,18 +255,20 @@ textarea { min-height: 130px; resize: vertical; }
     box.select();
     try { done = document.execCommand('copy'); } catch (e) { /* not copied */ }
     box.remove();
-    $('copy').focus();
     return done;
   }
   function say(done) {
     $('status').textContent = done ? 'Copied.' : 'Copying is blocked here. Please select the text and copy it.';
   }
 
+  function copy(text) {
+    if (!navigator.clipboard) return say(copyOldWay(text));
+    navigator.clipboard.writeText(text).then(function () { say(true); }, function () { say(copyOldWay(text)); });
+  }
   if ($('copy')) {
     $('copy').addEventListener('click', function () {
-      var text = $('what') ? report() : EMAIL;
-      if (!navigator.clipboard) return say(copyOldWay(text));
-      navigator.clipboard.writeText(text).then(function () { say(true); }, function () { say(copyOldWay(text)); });
+      copy($('what') ? report() : EMAIL);
+      $('copy').focus();
     });
   }
 })();

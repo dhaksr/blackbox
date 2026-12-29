@@ -1,6 +1,7 @@
 // Joins src/ into finished pages in docs/, one file each. Run: npm run build
 //   src/home/     -> docs/index.html and docs/sw.js
 //   src/<game>/   -> docs/<game>.html, for each ready game in src/games.json
+//   src/replay/   -> docs/replay.html, which plays a bug report back; no page links to it but Report a bug
 //   src/report/, src/contact/, src/license/ -> docs/, linked from every page above
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -30,24 +31,29 @@ function gamePage(id) {
   const end = '<div id="levels"></div>\n';
   const html = page(id, true);
   if (html.split(end).length !== 2) throw new Error(`src/${id}/index.html needs one ${end.trim()} on a line of its own, for the links below it`);
-  return html.replace(end, () => end + links(id));
+  const [, prefix] = /var SAVE = '(\w+\.)game'/.exec(html) || [];
+  const first = html.indexOf('<script>');
+  if (!prefix) throw new Error(`src/${id}/app.js needs a line such as: var SAVE = '${id.replace(/-/g, '')}.game', for the bug report`);
+  const recorder = src('shared/recorder.js').replaceAll('/*GAME*/', id).replace('/*PREFIX*/', prefix);
+  return (html.slice(0, first) + `<script>\n${recorder}</script>\n` + html.slice(first)).replace(end, () => end + links(id));
 }
 
-function infoPage(id, ready) {
+function infoPage(id, ready, live) {
   const { emailName, emailHost } = JSON.parse(src('site.json'));
   const options = ['Home page', ...ready.map((g) => g.name)].map((name) => `    <option>${name}</option>`);
   const licence = () => src('license/simon-tatham-puzzles.txt').trim().split(/\n\s*\n/)
     .map((p) => `    <p>${p.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`).join('\n');
   return src(id + '/index.html')
     .replace('/*STYLE*/', () => '\n' + src('home/style.css') + src('shared/page.css'))
-    .replace('/*APP*/', () => '\n' + src('shared/page.js'))
+    .replace('/*APP*/', () => '\n' + ({ report: src('shared/code.js'), replay: src('shared/code.js') }[id] || '') + src(id === 'replay' ? 'replay/app.js' : 'shared/page.js'))
     .replace('/*GAMES*/', () => JSON.stringify(Object.fromEntries(ready.map((g) => [g.id, g.name]))))
+    .replace('/*LIVE*/', () => JSON.stringify(live))
     .replace('<!--OPTIONS-->', () => options.join('\n'))
     .replace('<!--TATHAM-->', () => ready.filter((g) => g.rules === 'tatham').map((g) => g.name).join(', '))
     .replace('<!--LICENCE-->', licence)
     .replace('/*EMAIL_NAME*/', () => emailName)
     .replace("'/*EMAIL_HOST*/'", () => emailHost.map((part) => `'${part}'`).join(', '))
-    .replace('/*EMAIL*/', () => `${emailName} AT ${emailHost.join(' DOT ')}`);
+    .replaceAll('/*EMAIL*/', () => `${emailName} AT ${emailHost.join(' DOT ')}`);
 }
 
 function gameCard(g) {
@@ -74,12 +80,15 @@ export function build() {
   out['index.html'] = page('home', false)
     .replace('<!--GAMES-->', () => `  <div id="genres">\n${genres.map(genreSection).join('\n')}\n  </div>`)
     .replace('</main>', () => links() + '</main>');
-  for (const id of Object.keys(INFO)) out[id + '.html'] = infoPage(id, ready);
+  // Games in motion go by the clock, so their presses cannot be played back one by one.
+  const live = genres.filter((g) => g.genre === 'Arcade').flatMap((g) => g.games.map((a) => a.id));
+  const extra = [...Object.keys(INFO), 'replay'];
+  for (const id of extra) out[id + '.html'] = infoPage(id, ready, live);
 
   // A new version name makes phones fetch the whole new set together.
   const version = createHash('sha256').update(JSON.stringify(out)).digest('hex').slice(0, 10);
-  for (const id of Object.keys(INFO)) out[id + '.html'] = out[id + '.html'].replace('/*VERSION*/', () => version);
-  const files = ['./', ...ready.map((g) => g.id + '.html'), ...Object.keys(INFO).map((id) => id + '.html'), ...SHARED];
+  for (const id of extra) out[id + '.html'] = out[id + '.html'].replace('/*VERSION*/', () => version);
+  const files = ['./', ...ready.map((g) => g.id + '.html'), ...extra.map((id) => id + '.html'), ...SHARED];
   out['sw.js'] = src('home/sw.js')
     .replace('/*VERSION*/', () => version)
     .replace('/*FILES*/', () => files.map((f) => `'${f}'`).join(', '));

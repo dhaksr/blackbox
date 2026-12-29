@@ -8,16 +8,16 @@ const email = emailName + '@' + emailHost.join('.'), shown = `${emailName} AT ${
 const tap = async (page, loc) => ((await page.evaluate(() => navigator.maxTouchPoints > 0)) ? loc.tap() : loc.click());
 
 /** Where Open email leads, without leaving for an email app. */
-async function mail(page) {
+async function mail(page, button = '#send') {
   await page.evaluate(() => document.addEventListener('click', (e) => {
-    const link = e.target.closest('a[href^=mailto]');
+    const link = e.target.closest('a[href^="mailto:"], a[href^="https://mail.google.com"]');
     if (link) { window.mailed = link.href; e.preventDefault(); }
   }));
-  await tap(page, page.locator('#send'));
-  await expect(page.locator('#send')).toHaveAttribute('href', '#send');
+  await tap(page, page.locator(button));
+  await expect(page.locator(button)).toHaveAttribute('href', button);
   const url = new URL(await page.evaluate(() => window.mailed));
   const part = (name) => decodeURIComponent((new RegExp(`[?&]${name}=([^&]*)`).exec(url.search) || [])[1] || '');
-  return { to: url.pathname, subject: part('subject'), body: part('body') };
+  return { to: part('to') || url.pathname, link: url.href, subject: part('subject') || part('su'), body: part('body') };
 }
 
 for (const g of [{ name: 'Home page', page: './', back: 'index.html' }, ...games.map((g) => ({ name: g.name, page: `./${g.id}.html`, back: g.id + '.html' }))]) {
@@ -43,9 +43,35 @@ test('a bug report is an email with what the person wrote and what we need', asy
   expect(m.to).toBe(email);
   expect(m.subject).toBe('Bug report: 2048');
   expect(m.body).toContain('What happened:\r\nTiles & numbers + 50%?\r\nசரி 👍\r\n');
+  expect(await page.locator('#preview').textContent()).toContain(`To: ${shown}\nSubject: Bug report: 2048\n\nWhat happened:\nTiles & numbers + 50%?`);
   expect(m.body).toMatch(/Where: 2048\r\nVersion: [0-9a-f]{10}\r\nBrowser: Mozilla.*\r\nWindow: \d+ x \d+/);
   await page.locator('#game').selectOption('Home page');
   expect((await mail(page)).subject).toBe('Bug report: Home page');
+});
+
+test('Open in Gmail has the same email, and a report too long for a link is copied to paste', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } } });
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Windows NT 10.0)' });
+  });
+  await page.goto('./2048.html');
+  await tap(page, page.locator('[data-level=easy]'));
+  await page.goto('./report.html?from=2048');
+  await expect(page.locator('#replay')).toBeVisible();
+  let m = await mail(page, '#gmail');
+  expect(m.to).toBe(email);
+  expect(m.subject).toBe('Bug report: 2048');
+  expect(m.body).toMatch(/\[\[GAME\..*\.END\]\]/);
+  await page.locator('#what').fill('x'.repeat(900) + 'é'.repeat(55));
+  m = await mail(page);
+  expect(m.link.length).toBeLessThan(2000);
+  expect(m.body).toContain('Game code: please paste it here');
+  expect(await page.evaluate(() => window.copied)).toMatch(/^\[\[GAME\..*\.END\]\]$/);
+  await page.locator('#what').fill('é'.repeat(900));
+  m = await mail(page);
+  expect(m.link.length).toBeLessThan(2000);
+  expect(m.body).toContain('Please paste the report here');
+  expect(await page.evaluate(() => window.copied)).toMatch(/^What happened:\né+[^]*\.END\]\]\n$/);
 });
 
 test('contact shows the same address', async ({ page }) => {
