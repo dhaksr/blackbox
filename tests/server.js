@@ -10,11 +10,22 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json'
 };
 
+// A bare page for tests/webdriver.mjs: one button, and listeners like those of
+// src/shared/recorder.js. A tap that fails here fails because of the browser.
+const TAP_PAGE = `<!DOCTYPE html><meta name="viewport" content="width=device-width"><title>Tap</title>
+<button id="tap" style="margin:60px;padding:30px">Tap</button><script>window.heard = [];
+for (const t of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click'])
+  addEventListener(t, () => heard.push(t), { capture: true, passive: true });</script>`;
+
 export function serve(port) {
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost').pathname;
     const name = url === '/blackbox/' ? 'index.html' : url.slice('/blackbox/'.length);
     const file = path.join(ROOT, path.normalize('/' + name));
+    if (url === '/blackbox/tap-page') {
+      res.writeHead(200, { 'content-type': TYPES['.html'] }).end(TAP_PAGE);
+      return;
+    }
     try {
       if (!url.startsWith('/blackbox/')) throw new Error('outside');
       const body = await readFile(file);
