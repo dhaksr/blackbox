@@ -449,9 +449,11 @@ dialog::backdrop { background: #000a; }
     }
     function step(e) {
       var needs = 'dcmkKx'.indexOf(e[0]) >= 0, el = needs ? find(e[2]) : null;
-      // The game may still be busy, such as with another player's turn.
-      if (needs && (!el || el.disabled) && waited < 40) {
-        waited++;
+      // The game may still be busy, such as with another player's turn. A key
+      // counts wherever it lands. By the clock: browsers slow timers down at will.
+      var busy = needs && (!el || (el.disabled && 'dc'.indexOf(e[0]) >= 0));
+      if (!waited) waited = Date.now();
+      if (busy && Date.now() - waited < 2000) {
         setTimeout(function () { step(e); }, 50);
         return;
       }
