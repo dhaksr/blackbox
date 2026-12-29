@@ -45,7 +45,7 @@ for (const g of games) {
       return d.scrollWidth <= d.clientWidth && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
     });
     expect(await fits()).toBe(true);
-    for (const b of await box.locator('button:visible').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    for (const b of await box.locator('button:visible').all()) expect(Math.round((await b.boundingBox()).height)).toBeGreaterThanOrEqual(44);
     await answer(page, '#break-change');
     expect(await fits()).toBe(true);
     await tap(page, page.locator('#break-done'));

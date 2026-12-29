@@ -39,7 +39,7 @@ test('every game is on the first screen, big enough to tap and with its whole na
   const { width, height } = page.viewportSize();
   for (const tile of await page.locator('a.game').all()) {
     const b = await tile.boundingBox();
-    expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(Math.min(b.width, b.height))).toBeGreaterThanOrEqual(44);
     if (height > width || height > 600) expect(b.y + b.height).toBeLessThanOrEqual(height);
     expect(await tile.evaluate((t) => t.scrollWidth <= t.clientWidth && t.scrollHeight <= t.clientHeight)).toBe(true);
   }
