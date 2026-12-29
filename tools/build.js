@@ -25,7 +25,7 @@ function page(dir, engine) {
 /** The links to the pages in INFO; they lead back to the game they came from. */
 function links(game) {
   const to = Object.entries(INFO).map(([id, name]) => `<a href="${id}.html${game ? '?from=' + game : ''}">${name}</a>`);
-  return `  <nav class="links" aria-label="About these games">${to.join('')}<button type="button" data-break>Break reminders</button></nav>\n`;
+  return `  <nav class="links" aria-label="About these games">${to.join('')}<button type="button" data-break>Wellness</button></nav>\n`;
 }
 
 /** A game gets the links at the end of its start page, below the levels. */

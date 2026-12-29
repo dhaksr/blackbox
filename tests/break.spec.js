@@ -108,7 +108,7 @@ test('only playing counts, and time away is a break', async ({ page }) => {
 
 test('settings are kept, shared by all games, and can be tried at once', async ({ page }) => {
   await open(page, './', null);
-  await tap(page, page.getByRole('button', { name: 'Break reminders' }));
+  await tap(page, page.getByRole('button', { name: 'Wellness' }));
   await expect(page.locator('#break-own')).toBeHidden();
   await page.locator('#break-every').selectOption('10');
   await page.locator('#break-who').selectOption('own');
@@ -125,7 +125,7 @@ test('settings are kept, shared by all games, and can be tried at once', async (
 
 test('each character has its own lines', async ({ page }) => {
   await open(page, './', null);
-  await tap(page, page.getByRole('button', { name: 'Break reminders' }));
+  await tap(page, page.getByRole('button', { name: 'Wellness' }));
   for (const [who, title] of [['cat', 'The cat says'], ['auntie', 'Auntie says'], ['robot', 'The robot says']]) {
     await page.locator('#break-who').selectOption(who);
     await tap(page, page.locator('#break-try'));
@@ -194,7 +194,7 @@ test('broken or missing storage does no harm, and nothing shows in a replay', as
     localStorage.setItem('break.settings', '{"every":-3,"who":"constructor","words":7}');
   });
   await page.goto('./2048.html');
-  await tap(page, page.getByRole('button', { name: 'Break reminders' }));
+  await tap(page, page.getByRole('button', { name: 'Wellness' }));
   await expect(page.locator('#break-every')).toHaveValue('30');
   await expect(page.locator('#break-who')).toHaveValue('any');
   await tap(page, page.locator('#break-done'));
