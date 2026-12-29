@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Replay a report - Offline Games</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Games">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3efe6; --card: #fffdf8; --ink: #22242a; --soft: #5d5f66; --line: #cbc4b4; --accent: #1f5f8b;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #191b20; --card: #23262d; --ink: #f0ede6; --soft: #b0b2ba; --line: #454954; --accent: #8cc8f0; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 32px; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 0; }
+#offline { margin: 4px 0 20px; color: var(--soft); }
+#genres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 20px 16px; align-items: start; }
+h2 { font-size: 1.1rem; margin: 0 0 8px; }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.game { display: flex; align-items: center; gap: 14px; min-height: 84px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: inherit; text-decoration: none; }
+a.game { touch-action: manipulation; }
+a.game:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.game svg { flex: none; width: 56px; height: 56px; }
+.game b { display: block; font-size: 1.1rem; }
+.game small { display: block; font-size: .9rem; color: var(--soft); }
+.go { margin-left: auto; font-size: 1.5rem; color: var(--accent); }
+.soon { background: none; border-style: dashed; }
+.soon svg { opacity: .55; }
+.empty { margin: 0; padding: 12px; min-height: 52px; border: 1px dashed var(--line); border-radius: 14px; color: var(--soft); }
+@media (hover: hover) { a.game:hover { border-color: var(--accent); } }
+/* For the report, contact and license pages, on top of the home page's style. */
+:root { --accent-ink: #fff; }
+@media (prefers-color-scheme: dark) { :root { --accent-ink: #10212e; } }
+main { max-width: 560px; padding-top: 8px; }
+p { margin: 0 0 16px; }
+h1 { margin-bottom: 8px; }
+h2 { margin-top: 24px; }
+a { color: var(--accent); }
+b { overflow-wrap: anywhere; }
+a:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#back { display: flex; align-items: center; gap: 5px; width: max-content; min-height: 44px; font-weight: 600; text-decoration: none; }
+label { display: block; margin-bottom: 4px; font-weight: 600; }
+/* 16px or more, or iPhones zoom in on the field. */
+select, textarea { display: block; width: 100%; margin-bottom: 16px; padding: 10px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+select { min-height: 44px; }
+textarea { min-height: 130px; resize: vertical; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.row > * { flex: 1 1 180px; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 6px 14px; font: inherit; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; cursor: pointer; touch-action: manipulation; }
+.row a { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.row button { background: var(--card); color: inherit; }
+.row button:disabled { opacity: .45; cursor: default; }
+.note { color: var(--soft); font-size: .95rem; }
+[hidden] { display: none !important; }
+#preview { max-height: 320px; margin: 0 0 16px; padding: 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font: .85rem/1.45 ui-monospace, Menlo, Consolas, monospace; }
+#preview:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wide { max-width: 900px; }
+.wide .row > * { flex-basis: 120px; }
+#problem:empty { margin: 0; }
+#stage { overflow: hidden; }
+#stage iframe { display: block; border: 0; outline: 1px solid var(--line); transform-origin: 0 0; background: var(--bg); }
+#copyright { margin: 16px 0 8px; font-size: 1.5rem; font-weight: 700; }
+summary { min-height: 44px; padding: 10px 0; color: var(--accent); font-weight: 600; cursor: pointer; }
+summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.legal { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: .9rem; }
+.legal p:last-child { margin: 0; }
+</style>
+</head>
+<body>
+<main class="wide">
+  <a id="back" href="index.html"><span aria-hidden="true">‹</span><span id="back-name">All games</span></a>
+  <h1>Replay a report</h1>
+  <p>Paste a whole bug report to see the same game again. Your own saved games are not touched.</p>
+  <label for="text">Bug report</label>
+  <textarea id="text" spellcheck="false"></textarea>
+  <div class="row"><button type="button" id="load">Load report</button></div>
+  <p id="problem" role="alert"></p>
+  <div id="result" hidden>
+    <h2 id="title"></h2>
+    <p id="about"></p>
+    <div class="row">
+      <button type="button" id="play">Play</button>
+      <button type="button" id="next">Next press</button>
+      <button type="button" id="again">Start over</button>
+      <button type="button" id="end">Show how it ended</button>
+    </div>
+    <p id="status" role="status"></p>
+    <div id="stage"></div>
+  </div>
+</main>
+<script>
+// Turns the recorded game into a block of letters for an email, and back.
+var ReportCode = (function () {
+  'use strict';
+  function sum(text) {
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    return (h >>> 0).toString(36);
+  }
+  function through(bytes, stream) {
+    return new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()
+      .then(function (b) { return new Uint8Array(b); });
+  }
+  function letters(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function bytesOf(text) {
+    var s = atob(text.replace(/-/g, '+').replace(/_/g, '/')), out = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+
+  /** Older browsers cannot compress; their code is longer (0 instead of 1). */
+  function encode(data) {
+    var plain = new TextEncoder().encode(JSON.stringify(data));
+    var pack = Promise.resolve().then(function () { return through(plain, new CompressionStream('deflate-raw')); })
+      .then(function (b) { return ['1', letters(b)]; }, function () { return ['0', letters(plain)]; });
+    return pack.then(function (p) { return '[[GAME.' + p[0] + '.' + sum(p[1]) + '.' + p[1] + '.END]]'; });
+  }
+
+  /** Finds the block in a whole email, also when it was quoted or its lines were broken. */
+  function decode(text) {
+    var tight = text.replace(/[\s>\u00a0\u200b]/g, '');
+    var m = /\[\[GAME\.([01])\.([0-9a-z]+)\.([\w-]+)\.END\]\]/.exec(tight);
+    if (!m) {
+      return Promise.reject(new Error(tight.indexOf('[[GAME.') >= 0
+        ? 'The game code is cut off at the end. Ask the sender to use Copy report and paste it into the email.'
+        : 'There is no game code in this text. It starts with [[GAME and ends with END]].'));
+    }
+    if (sum(m[3]) !== m[2]) return Promise.reject(new Error('The game code was changed on the way, so it cannot be replayed.'));
+    return Promise.resolve().then(function () {
+      var b = bytesOf(m[3]);
+      return m[1] === '1' ? through(b, new DecompressionStream('deflate-raw')) : b;
+    }).then(function (b) { return JSON.parse(new TextDecoder().decode(b)); });
+  }
+  return { encode: encode, decode: decode };
+})();
+(function () {
+  'use strict';
+  var GAMES = {"2048":"2048","black-box":"Black Box","rule-breaker":"Rule Breaker","liars-grid":"Liar's Grid","two-at-once":"Two at Once","inertia":"Inertia","tracks":"Tracks","bluff-the-box":"Bluff the Box","jelly-fleet":"Jelly Fleet","last-lighthouse":"Last Lighthouse"}, LIVE = ["jelly-fleet","last-lighthouse"], VERSION = '5b0bea4712';
+  var report, steps, at, frame, playing = false, busy = true, timer = 0, atEnd = false, notes = [];
+
+  function $(id) { return document.getElementById(id); }
+  function send(what) { frame.contentWindow.postMessage(what, '*'); }
+
+  function open(start) {
+    clearTimeout(timer);
+    busy = true;
+    notes = [];
+    if (frame) frame.remove();
+    frame = document.createElement('iframe');
+    frame.title = GAMES[report.game] + ', replayed';
+    // The same size as the player's window, made smaller to fit here.
+    frame.width = report.w;
+    frame.height = report.h;
+    frame.src = report.game + '.html#replay=' + encodeURIComponent(JSON.stringify(start));
+    $('stage').replaceChildren(frame);
+    fit();
+  }
+  function fit() {
+    if (!frame) return;
+    var scale = Math.min(1, $('stage').clientWidth / report.w, Math.max(320, innerHeight - 140) / report.h);
+    frame.style.transform = 'scale(' + scale + ')';
+    $('stage').style.height = report.h * scale + 'px';
+  }
+
+  function restart() {
+    var first = report.parts[0];
+    at = 0;
+    atEnd = false;
+    open({ s: first.s, r: first.r, going: first.going });
+    say('At the start.');
+  }
+  function showEnd() {
+    playing = false;
+    atEnd = true;
+    // An arcade game that is over keeps no save; its last game can only be started again.
+    open({ s: report.end, r: report.parts[0].r, going: true });
+    say('The game as it was saved when the report was made.');
+  }
+  function say(text) {
+    $('status').textContent = [text].concat(notes).join(' ');
+    $('play').textContent = playing ? 'Pause' : 'Play';
+    $('play').disabled = $('next').disabled = atEnd || at >= steps.length;
+  }
+
+  /** One press is everything up to the next click, finger or key. */
+  function next() {
+    if (busy || atEnd || at >= steps.length) return;
+    busy = true;
+    send({ replay: 'step', entry: steps[at] });
+  }
+  function done(name) {
+    var was = steps[at++], more = steps[at];
+    busy = false;
+    var middle = more && 'vuqK'.indexOf(more[0]) >= 0 || more && more[0] === 'c' && was[0] === 'u';
+    if (name) say('Press ' + at + ' of ' + steps.length + ': ' + name);
+    if (at >= steps.length) {
+      playing = false;
+      // The last press may still be moving pieces.
+      timer = setTimeout(function () { send({ replay: 'state' }); }, 600);
+    } else if (middle) next();
+    else if (playing) timer = setTimeout(next, Math.max(120, more[1] * 100));
+    if (at < steps.length) say($('status').textContent.replace(/ (Error|Not found).*/, ''));
+  }
+
+  window.addEventListener('message', function (e) {
+    if (!frame || e.source !== frame.contentWindow || !e.data) return;
+    if (e.data.replay === 'ready') {
+      busy = false;
+      if (playing) next();
+    } else if (e.data.replay === 'done') {
+      if (e.data.missing) notes = ['Not found: a button that was pressed here.'];
+      done(e.data.name);
+    } else if (e.data.replay === 'error') {
+      notes = ['Error in the game: ' + e.data.text];
+      say($('status').textContent);
+    } else if (e.data.replay === 'state' && at >= steps.length) {
+      var same = Object.keys(report.end).every(function (k) { return report.end[k] === e.data.saves[k]; });
+      say(same ? 'Done. The game ended exactly as in the report.' : 'Done, but the game ended differently from the report. Compare with "Show how it ended".');
+    }
+  });
+
+  function fail(e) {
+    $('result').hidden = true;
+    $('problem').textContent = e.message;
+  }
+  function load(text) {
+    playing = false;
+    return ReportCode.decode(text).then(function (r) {
+      if (r.v !== 1 || !Object.prototype.hasOwnProperty.call(GAMES, r.game) || !Array.isArray(r.parts) || !r.parts.length || !r.parts.every(function (p) { return p && p.s && Array.isArray(p.log); }) || !r.end) {
+        throw new Error('This game code is not one that this page knows.');
+      }
+      report = r;
+      report.w = Math.min(4000, Math.max(200, Number(r.w) || 390));
+      report.h = Math.min(4000, Math.max(200, Number(r.h) || 844));
+      var live = LIVE.indexOf(r.game) >= 0;
+      steps = live ? [] : r.parts.reduce(function (all, p) { return all.concat(p.log); }, []);
+      $('problem').textContent = '';
+      $('result').hidden = false;
+      $('title').textContent = GAMES[r.game];
+      $('about').textContent = (r.version === VERSION ? 'Same version of the games as here.' : 'Reported on version ' + String(r.version).slice(0, 20) + '; this is ' + VERSION + ', so it may behave differently.') +
+        (live ? ' This game never stands still, so it opens at the start of the wave or night it had reached. Its presses are listed in the email.' : '');
+      ['play', 'next', 'again'].forEach(function (id) { $(id).hidden = live; });
+      if (live) showEnd(); else restart();
+    }).catch(fail);
+  }
+
+  $('load').addEventListener('click', function () { load($('text').value); });
+  $('play').addEventListener('click', function () {
+    playing = !playing;
+    clearTimeout(timer);
+    say($('status').textContent);
+    next();
+  });
+  $('next').addEventListener('click', function () { playing = false; clearTimeout(timer); next(); });
+  $('again').addEventListener('click', function () { playing = false; restart(); });
+  $('end').addEventListener('click', showEnd);
+  window.addEventListener('resize', fit);
+
+  if (location.hash.length > 1) {
+    $('text').value = decodeURIComponent(location.hash.slice(1));
+    load($('text').value);
+  }
+})();
+</script>
+</body>
+</html>

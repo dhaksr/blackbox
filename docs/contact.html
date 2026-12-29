@@ -62,7 +62,19 @@ textarea { min-height: 130px; resize: vertical; }
 .row > * { flex: 1 1 180px; display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 6px 14px; font: inherit; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; cursor: pointer; touch-action: manipulation; }
 .row a { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .row button { background: var(--card); color: inherit; }
+.row button:disabled { opacity: .45; cursor: default; }
 .note { color: var(--soft); font-size: .95rem; }
+[hidden] { display: none !important; }
+#preview { max-height: 320px; margin: 0 0 16px; padding: 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font: .85rem/1.45 ui-monospace, Menlo, Consolas, monospace; }
+#preview:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wide { max-width: 900px; }
+.wide .row > * { flex-basis: 120px; }
+#problem:empty { margin: 0; }
+#stage { overflow: hidden; }
+#stage iframe { display: block; border: 0; outline: 1px solid var(--line); transform-origin: 0 0; background: var(--bg); }
+#copyright { margin: 16px 0 8px; font-size: 1.5rem; font-weight: 700; }
+summary { min-height: 44px; padding: 10px 0; color: var(--accent); font-weight: 600; cursor: pointer; }
+summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .legal { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: .9rem; }
 .legal p:last-child { margin: 0; }
 </style>
@@ -87,6 +99,8 @@ textarea { min-height: 130px; resize: vertical; }
   var HOST = ['gmail', 'com'].join('.');
   var EMAIL = 'support.blackbox12' + String.fromCharCode(64) + HOST;
 
+  var VERSION = '5b0bea4712';
+
   function $(id) { return document.getElementById(id); }
 
   // The page that led here is in the address, such as report.html?from=2048.
@@ -97,23 +111,74 @@ textarea { min-height: 130px; resize: vertical; }
     if ($('game')) $('game').value = GAMES[from];
   }
 
-  function report() {
-    return 'What happened:\n' + $('what').value.trim() + '\n\n' +
+  // ------------------------------------------------------------ The report
+
+  var kept = null, code = '';
+
+  /** What src/shared/recorder.js has kept for the chosen game. */
+  function look() {
+    var id = Object.keys(GAMES).filter(function (g) { return GAMES[g] === $('game').value; })[0];
+    kept = null;
+    code = '';
+    try { kept = JSON.parse(localStorage.getItem('report.' + id)); } catch (e) { /* the browser blocks storage */ }
+    show();
+    if (!kept) return;
+    var mine = kept;
+    ReportCode.encode({ v: 1, game: kept.game, version: VERSION, parts: kept.parts, end: kept.end, w: kept.w, h: kept.h })
+      .then(function (c) { if (kept === mine) { code = c; show(); } });
+  }
+  function subject() { return 'Bug report: ' + $('game').value; }
+  function report(withCode) {
+    return 'What happened:\n' + ($('what').value.trim() || '(not filled in)') + '\n\n' +
       'Where: ' + $('game').value + '\n' +
-      'Version: 78cf80e4be\n' +
+      'Version: ' + VERSION + '\n' +
       'Browser: ' + navigator.userAgent + '\n' +
-      'Window: ' + innerWidth + ' x ' + innerHeight + '\n';
+      'Window: ' + (kept ? kept.w + ' x ' + kept.h : innerWidth + ' x ' + innerHeight) + '\n' +
+      (kept && kept.errors.length ? 'Errors: ' + kept.errors.join('; ') + '\n' : '') +
+      (kept && kept.labels.length ? '\nLast moves, newest at the end:\n' + kept.labels.map(function (l) { return '- ' + l; }).join('\n') + '\n' : '') +
+      (!code ? '' : withCode === false ? '\nGame code: please paste it here. It has been copied for you.\n'
+        : '\nGame code, so that we can replay what happened:\n' + code + '\n');
+  }
+  function show() {
+    $('preview').textContent = 'To: ' + $('preview').dataset.to + '\nSubject: ' + subject() + '\n\n' + report();
+    $('replay').hidden = !code;
+    $('replay').href = 'replay.html#' + code;
+  }
+  if ($('what')) {
+    $('what').addEventListener('input', show);
+    $('game').addEventListener('change', look);
+    window.addEventListener('pageshow', look);
+    look();
   }
 
-  if ($('send')) {
-    $('send').addEventListener('click', function () {
-      var link = this;
-      link.href = 'mailto:' + EMAIL + '?subject=' + ($('what')
-        ? encodeURIComponent('Bug report: ' + $('game').value) + '&body=' + encodeURIComponent(report().replace(/\n/g, '\r\n'))
-        : encodeURIComponent('Offline Games'));
-      setTimeout(function () { link.href = '#send'; }, 0);
-    });
+  /**
+   * The address of a new email. Too long an address opens nothing at all (Chrome
+   * on Windows stops at 2,000 letters), so then the report is copied, to be pasted.
+   */
+  function compose(start, limit) {
+    function url(text) { return start + encodeURIComponent(text.replace(/\n/g, '\r\n')); }
+    if (url(report()).length <= limit) return url(report());
+    var short = url(report(false));
+    if (code && short.length <= limit) { copy(code); return short; }
+    copy(report());
+    return url('Please paste the report here. It has been copied for you.');
   }
+  function mailto() {
+    var start = 'mailto:' + EMAIL + '?subject=';
+    if (!$('what')) return start + encodeURIComponent('Offline Games');
+    return compose(start + encodeURIComponent(subject()) + '&body=', /Windows/.test(navigator.userAgent) ? 1900 : 30000);
+  }
+  function gmail() {
+    return compose('https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(EMAIL) + '&su=' + encodeURIComponent(subject()) + '&body=', 7000);
+  }
+  [['send', mailto], ['gmail', gmail]].forEach(function (way) {
+    var link = $(way[0]);
+    if (!link) return;
+    link.addEventListener('click', function () {
+      link.href = way[1]();
+      setTimeout(function () { link.href = '#' + way[0]; }, 0);
+    });
+  });
 
   /** For browsers that keep the clipboard from pages opened as a file. */
   function copyOldWay(text) {
@@ -125,18 +190,20 @@ textarea { min-height: 130px; resize: vertical; }
     box.select();
     try { done = document.execCommand('copy'); } catch (e) { /* not copied */ }
     box.remove();
-    $('copy').focus();
     return done;
   }
   function say(done) {
     $('status').textContent = done ? 'Copied.' : 'Copying is blocked here. Please select the text and copy it.';
   }
 
+  function copy(text) {
+    if (!navigator.clipboard) return say(copyOldWay(text));
+    navigator.clipboard.writeText(text).then(function () { say(true); }, function () { say(copyOldWay(text)); });
+  }
   if ($('copy')) {
     $('copy').addEventListener('click', function () {
-      var text = $('what') ? report() : EMAIL;
-      if (!navigator.clipboard) return say(copyOldWay(text));
-      navigator.clipboard.writeText(text).then(function () { say(true); }, function () { say(copyOldWay(text)); });
+      copy($('what') ? report() : EMAIL);
+      $('copy').focus();
     });
   }
 })();

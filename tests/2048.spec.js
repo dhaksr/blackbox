@@ -14,7 +14,8 @@ const save = (board, more = {}) => ({ v: 2, level: 'medium', board, score: 2, st
 /** Opens the page with a chosen save, written once; new tiles are always a 2 on the first empty square. */
 async function open(page, game = save(START), best = 0) {
   await page.addInitScript(([g, b]) => {
-    Math.random = () => 0;
+    // Stays 0, also when the recorder brings its own random numbers.
+    Object.defineProperty(Math, 'random', { get: () => () => 0, set() {} });
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
     if (g !== null) localStorage.setItem('2048.game', typeof g === 'string' ? g : JSON.stringify(g));
