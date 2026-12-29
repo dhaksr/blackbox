@@ -1,0 +1,29 @@
+<dialog id="break" tabindex="-1" aria-labelledby="break-title">
+  <div id="break-nudge" hidden>
+    <p id="break-face" aria-hidden="true"></p>
+    <h2 id="break-title"></h2>
+    <p id="break-text" aria-live="polite"></p>
+    <p id="break-clock" role="timer"></p>
+    <button type="button" id="break-go" class="break-main"></button>
+    <button type="button" id="break-later"></button>
+    <button type="button" id="break-change" class="break-plain">Change or turn off</button>
+  </div>
+  <div id="break-settings" hidden>
+    <h2 id="break-settings-title">Wellness</h2>
+    <label class="break-check"><input type="checkbox" id="break-on"> Nudge me when I play too long</label>
+    <div id="break-options">
+      <label for="break-every">After playing for</label>
+      <select id="break-every"></select>
+      <label for="break-length">A break lasts</label>
+      <select id="break-length"></select>
+      <label for="break-who">Who does the nagging</label>
+      <select id="break-who"></select>
+      <div id="break-own">
+        <label for="break-words">What should it say?</label>
+        <input type="text" id="break-words" maxlength="140" autocomplete="off" placeholder="Your laundry is still wet">
+      </div>
+      <button type="button" id="break-try">Show me one now</button>
+    </div>
+    <button type="button" id="break-done" class="break-main">Done</button>
+  </div>
+</dialog>
